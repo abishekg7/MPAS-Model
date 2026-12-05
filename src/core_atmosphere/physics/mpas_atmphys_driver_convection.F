@@ -428,6 +428,7 @@
 !local pointers:
  logical,pointer:: config_do_restart
  integer,pointer:: gfconv_closure_deep,gfconv_closure_shallow
+ integer,pointer:: nproma
  character(len=StrKIND),pointer:: convection_scheme
  real(kind=RKIND),pointer:: len_disp
 
@@ -452,6 +453,7 @@
 
  call mpas_pool_get_config(configs,'config_gfconv_closure_deep',gfconv_closure_deep)
  call mpas_pool_get_config(configs,'config_gfconv_closure_shallow',gfconv_closure_shallow)
+ call mpas_pool_get_config(configs,'config_nproma'           ,nproma           )
  call mpas_pool_get_config(configs,'config_len_disp'         ,len_disp         )
  call mpas_pool_get_config(configs,'config_do_restart'       ,config_do_restart)
  call mpas_pool_get_config(configs,'config_convection_scheme',convection_scheme)
@@ -601,6 +603,7 @@
              rd       = R_d        , rv          = R_v         ,                     &
              cp       = cp         ,                                                 &
              errmsg   = errmsg     , errflg      = errflg      ,                     &
+             nproma   = nproma     ,                                                 &
              ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde , &
              ims = ims , ime = ime , jms = jms , jme = jme , kms = kds , kme = kme , &
              its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte   &

@@ -30,7 +30,7 @@
                 ,ids,ide,jds,jde,kds,kde                 &
                 ,ims,ime,jms,jme,kms,kme                 &
                 ,its,ite,jts,jte,kts,kte                 &
-                ,errmsg,errflg)
+                ,errmsg,errflg,nproma)
 !=================================================================================================================
 !-- u3d         3d u-velocity interpolated to theta points (m/s)
 !-- v3d         3d v-velocity interpolated to theta points (m/s)
@@ -82,6 +82,7 @@
 !-- jte         end index for j in tile
 !-- kts         start index for k in tile
 !-- kte         end index for k in tile
+!-- nproma      maximum number of columns per block passed to the scheme (<= 0: whole tile)
 !-----------------------------------------------------------------------------------------------------------------
 
 !--- input arguments:
@@ -92,6 +93,7 @@
                       its,ite,jts,jte,kts,kte
 
  integer,intent(in):: itimestep,stepcu
+ integer,intent(in),optional:: nproma
 
  real(kind=kind_phys),intent(in):: cp,grav,rd,rv,xlf,xls,xlv
 
@@ -132,8 +134,100 @@
  character(len=*),intent(out):: errmsg
  integer,intent(out):: errflg
 
+!--- local variables:
+ integer:: i,j,ibs,ibe,nb
+
+!-----------------------------------------------------------------------------------------------------------------
+
+ errmsg = ' '
+ errflg = 0
+
+ call cu_ntiedtke_init( &
+                       con_cp  = cp  , con_rd = rd   , con_rv   = rv   , con_xlv = xlv    , &
+                       con_xls = xls , con_xlf = xlf , con_grav = grav , errmsg  = errmsg , &
+                       errflg  = errflg                                                     &
+                      )
+
+ do j = jts,jte
+    do i = its,ite
+       cu_act_flag(i,j)=.true.
+    enddo
+ enddo
+
+!--- process the tile in blocks of at most nproma columns so that the work arrays of the scheme
+!    stay small enough to remain in cache. nproma <= 0 (or absent) processes the whole tile at once.
+ nb = ite-its+1
+ if(present(nproma)) then
+    if(nproma > 0) nb = min(nproma,nb)
+ endif
+ nb = max(nb,1)
+
+ do j = jts,jte
+    do ibs = its,ite,nb
+       ibe = min(ibs+nb-1,ite)
+       call cu_ntiedtke_block( &
+                dt,itimestep,stepcu                     &
+               ,raincv,pratec,qfx,hfx                   &
+               ,u3d,v3d,w,t3d,qv3d,qc3d,qi3d,pi3d,rho3d &
+               ,qvften,thften                           &
+               ,dz8w,pcps,p8w,xland,dx                  &
+               ,f_qc,f_qi,grav                          &
+               ,rthcuten,rqvcuten,rqccuten,rqicuten     &
+               ,rucuten,rvcuten                         &
+               ,ims,ime,jms,jme,kms,kme                 &
+               ,ibs,ibe,j,kts,kte                       &
+               ,errmsg,errflg)
+       if(errflg /= 0) return
+    enddo
+ enddo
+
+ end subroutine cu_ntiedtke_driver
+
+!=================================================================================================================
+ subroutine cu_ntiedtke_block(                           &
+                 dt,itimestep,stepcu                     &
+                ,raincv,pratec,qfx,hfx                   &
+                ,u3d,v3d,w,t3d,qv3d,qc3d,qi3d,pi3d,rho3d &
+                ,qvften,thften                           &
+                ,dz8w,pcps,p8w,xland,dx                  &
+                ,f_qc,f_qi,grav                          &
+                ,rthcuten,rqvcuten,rqccuten,rqicuten     &
+                ,rucuten,rvcuten                         &
+                ,ims,ime,jms,jme,kms,kme                 &
+                ,its,ite,j,kts,kte                       &
+                ,errmsg,errflg)
+!=================================================================================================================
+!runs the pre, run, and post stages of the new Tiedtke scheme for the block of columns its:ite of row j.
+!all local work arrays are dimensioned by the block size, not by the size of the whole tile.
+!-----------------------------------------------------------------------------------------------------------------
+
+!--- input arguments:
+ logical,intent(in),optional:: f_qc,f_qi
+
+ integer,intent(in):: ims,ime,jms,jme,kms,kme, &
+                      its,ite,j,kts,kte
+
+ integer,intent(in):: itimestep,stepcu
+
+ real(kind=kind_phys),intent(in):: dt,grav
+
+ real(kind=kind_phys),intent(in),dimension(ims:ime,jms:jme):: dx,hfx,qfx,xland
+
+ real(kind=kind_phys),intent(in),dimension(ims:ime,kms:kme,jms:jme):: &
+    dz8w,pcps,p8w,pi3d,qc3d,qvften,thften,qi3d,qv3d,rho3d,t3d,u3d,v3d,w
+
+!--- inout arguments:
+ real(kind=kind_phys),intent(inout),dimension(ims:ime,jms:jme):: raincv, pratec
+
+ real(kind=kind_phys),intent(inout),dimension(ims:ime,kms:kme,jms:jme),optional:: &
+    rqccuten,rqicuten,rqvcuten,rthcuten,rucuten,rvcuten
+
+!--- output arguments:
+ character(len=*),intent(inout):: errmsg
+ integer,intent(inout):: errflg
+
 !--- local variables and arrays:
- integer:: i,im,j,k,kx,kx1
+ integer:: i,im,k,kx,kx1
  integer,dimension(its:ite)::  slimsk
 
  real(kind=kind_phys):: delt
@@ -155,125 +249,106 @@
 
 !-----------------------------------------------------------------------------------------------------------------
 
- errmsg = ' '
- errflg = 0
+ do i = its,ite
+    dx_hv(i)    = dx(i,j)
+    hfx_hv(i)   = hfx(i,j)
+    qfx_hv(i)   = qfx(i,j)
+    xland_hv(i) = xland(i,j)
+ enddo
 
- call cu_ntiedtke_init( &
-                       con_cp  = cp  , con_rd = rd   , con_rv   = rv   , con_xlv = xlv    , &
-                       con_xls = xls , con_xlf = xlf , con_grav = grav , errmsg  = errmsg , &
-                       errflg  = errflg                                                     &
-                      )
-
- do j = jts,jte
+ do k = kts,kte
     do i = its,ite
-       cu_act_flag(i,j)=.true.
+       dz_hv(i,k)   = dz8w(i,k,j)
+       pi_hv(i,k)   = pi3d(i,k,j)
+       prsl_hv(i,k) = pcps(i,k,j)
+       qv_hv(i,k)   = qv3d(i,k,j)
+       qc_hv(i,k)   = qc3d(i,k,j)
+       qi_hv(i,k)   = qi3d(i,k,j)
+       rho_hv(i,k)  = rho3d(i,k,j)
+       t_hv(i,k)    = t3d(i,k,j)
+       u_hv(i,k)    = u3d(i,k,j)
+       v_hv(i,k)    = v3d(i,k,j)
+
+       qvften_hv(i,k) = qvften(i,k,j)
+       thften_hv(i,k) = thften(i,k,j)
+    enddo
+ enddo
+ do k = kts,kte+1
+    do i = its,ite
+       prsi_hv(i,k) = p8w(i,k,j)
+       w_hv(i,k)    = w(i,k,j)
     enddo
  enddo
 
- do j = jts,jte
+ call cu_ntiedtke_pre_run( &
+                  its    = its       , ite     = ite     , kts     = kts     , kte       = kte       , &
+                  im     = im        , kx      = kx      , kx1     = kx1     , itimestep = itimestep , &
+                  stepcu = stepcu    , dt      = dt      , grav    = grav    , xland     = xland_hv  , &
+                  dz     = dz_hv     , pres    = prsl_hv , presi   = prsi_hv , t         = t_hv      , &
+                  rho    = rho_hv    , qv      = qv_hv   , qc      = qc_hv   , qi        = qi_hv     , &
+                  u      = u_hv      , v       = v_hv    , w       = w_hv    , qvften    = qvften_hv , &
+                  thften = thften_hv , qvftenz = qvftenz , thftenz = thftenz , slimsk    = slimsk    , &
+                  delt   = delt      , prsl    = prsl    , ghtl    = ghtl    , tf        = tf        , &
+                  qvf    = qvf       , qcf     = qcf     , qif     = qif     , uf        = uf        , &
+                  vf     = vf        , prsi    = prsi    , ghti    = ghti    , omg       = omg       , &
+                  errmsg = errmsg    , errflg  = errflg                                                &
+                         )
 
-    do i = its,ite
-       dx_hv(i)    = dx(i,j)
-       hfx_hv(i)   = hfx(i,j)
-       qfx_hv(i)   = qfx(i,j)
-       xland_hv(i) = xland(i,j)
-    enddo
+ call cu_ntiedtke_run( &
+                  pu   = uf     , pv   = vf     , pt     = tf      , pqv    = qvf     , &
+                  pqc  = qcf    , pqi  = qif    , pqvf   = qvftenz , ptf    = thftenz , &
+                  poz  = ghtl   , pzz  = ghti   , pomg   = omg     , pap    = prsl    , &
+                  paph = prsi   , evap = qfx_hv , hfx    = hfx_hv  , zprecc = rn      , &
+                  lndj = slimsk , lq   = im     , km     = kx      , km1    = kx1     , &
+                  dt   = delt   , dx   = dx_hv  , errmsg = errmsg  , errflg = errflg    &
+                     )
 
-    do k = kts,kte
-       do i = its,ite
-          dz_hv(i,k)   = dz8w(i,k,j)
-          pi_hv(i,k)   = pi3d(i,k,j)
-          prsl_hv(i,k) = pcps(i,k,j)
-          qv_hv(i,k)   = qv3d(i,k,j)
-          qc_hv(i,k)   = qc3d(i,k,j)
-          qi_hv(i,k)   = qi3d(i,k,j)
-          rho_hv(i,k)  = rho3d(i,k,j)
-          t_hv(i,k)    = t3d(i,k,j)
-          u_hv(i,k)    = u3d(i,k,j)
-          v_hv(i,k)    = v3d(i,k,j)
+ call cu_ntiedtke_post_run( &
+                  its      = its         , ite      = ite         , kts      = kts         , kte      = kte         , &
+                  stepcu   = stepcu      , dt       = dt          , exner    = pi_hv       , qv       = qv_hv       , &
+                  qc       = qc_hv       , qi       = qi_hv       , t        = t_hv        , u        = u_hv        , &
+                  v        = v_hv        , qvf      = qvf         , qcf      = qcf         , qif      = qif         , &
+                  tf       = tf          , uf       = uf          , vf       = vf          , rn       = rn          , &
+                  raincv   = raincv_hv   , pratec   = pratec_hv   , rthcuten = rthcuten_hv , rqvcuten = rqvcuten_hv , &
+                  rqccuten = rqccuten_hv , rqicuten = rqicuten_hv , rucuten  = rucuten_hv  , rvcuten  = rvcuten_hv  , &
+                  errmsg   = errmsg      , errflg   = errflg                                                          &
+                          )
 
-          qvften_hv(i,k) = qvften(i,k,j)
-          thften_hv(i,k) = thften(i,k,j)
-       enddo
-    enddo
-    do k = kts,kte+1
-       do i = its,ite
-          prsi_hv(i,k) = p8w(i,k,j)
-          w_hv(i,k)    = w(i,k,j)
-       enddo
-    enddo
-
-    call cu_ntiedtke_pre_run( &
-                     its    = its       , ite     = ite     , kts     = kts     , kte       = kte       , &
-                     im     = im        , kx      = kx      , kx1     = kx1     , itimestep = itimestep , &
-                     stepcu = stepcu    , dt      = dt      , grav    = grav    , xland     = xland_hv  , &
-                     dz     = dz_hv     , pres    = prsl_hv , presi   = prsi_hv , t         = t_hv      , &
-                     rho    = rho_hv    , qv      = qv_hv   , qc      = qc_hv   , qi        = qi_hv     , &
-                     u      = u_hv      , v       = v_hv    , w       = w_hv    , qvften    = qvften_hv , &
-                     thften = thften_hv , qvftenz = qvftenz , thftenz = thftenz , slimsk    = slimsk    , &
-                     delt   = delt      , prsl    = prsl    , ghtl    = ghtl    , tf        = tf        , &
-                     qvf    = qvf       , qcf     = qcf     , qif     = qif     , uf        = uf        , &
-                     vf     = vf        , prsi    = prsi    , ghti    = ghti    , omg       = omg       , &
-                     errmsg = errmsg    , errflg  = errflg                                                &
-                            )
-
-    call cu_ntiedtke_run( &
-                     pu   = uf     , pv   = vf     , pt     = tf      , pqv    = qvf     , &
-                     pqc  = qcf    , pqi  = qif    , pqvf   = qvftenz , ptf    = thftenz , &
-                     poz  = ghtl   , pzz  = ghti   , pomg   = omg     , pap    = prsl    , &
-                     paph = prsi   , evap = qfx_hv , hfx    = hfx_hv  , zprecc = rn      , &
-                     lndj = slimsk , lq   = im     , km     = kx      , km1    = kx1     , &
-                     dt   = delt   , dx   = dx_hv  , errmsg = errmsg  , errflg = errflg    &
-                        )
-
-    call cu_ntiedtke_post_run( &
-                     its      = its         , ite      = ite         , kts      = kts         , kte      = kte         , &
-                     stepcu   = stepcu      , dt       = dt          , exner    = pi_hv       , qv       = qv_hv       , &
-                     qc       = qc_hv       , qi       = qi_hv       , t        = t_hv        , u        = u_hv        , &
-                     v        = v_hv        , qvf      = qvf         , qcf      = qcf         , qif      = qif         , &
-                     tf       = tf          , uf       = uf          , vf       = vf          , rn       = rn          , &
-                     raincv   = raincv_hv   , pratec   = pratec_hv   , rthcuten = rthcuten_hv , rqvcuten = rqvcuten_hv , &
-                     rqccuten = rqccuten_hv , rqicuten = rqicuten_hv , rucuten  = rucuten_hv  , rvcuten  = rvcuten_hv  , &
-                     errmsg   = errmsg      , errflg   = errflg                                                          &
-                             )
-
-    do i = its,ite
-       raincv(i,j) = raincv_hv(i)
-       pratec(i,j) = pratec_hv(i)
-    enddo
-
-    do k = kts,kte
-       do i = its,ite
-          rucuten(i,k,j)  = rucuten_hv(i,k)
-          rvcuten(i,k,j)  = rvcuten_hv(i,k)
-          rthcuten(i,k,j) = rthcuten_hv(i,k)
-          rqvcuten(i,k,j) = rqvcuten_hv(i,k)
-       enddo
-    enddo
-
-    if(present(rqccuten))then
-       if(f_qc) then
-          do k = kts,kte
-             do i = its,ite
-                rqccuten(i,k,j) = rqccuten_hv(i,k)
-             enddo
-          enddo
-       endif
-    endif
-
-    if(present(rqicuten))then
-       if(f_qi) then
-          do k = kts,kte
-             do i = its,ite
-                rqicuten(i,k,j) = rqicuten_hv(i,k)
-             enddo
-          enddo
-       endif
-    endif
-
+ do i = its,ite
+    raincv(i,j) = raincv_hv(i)
+    pratec(i,j) = pratec_hv(i)
  enddo
 
- end subroutine cu_ntiedtke_driver
+ do k = kts,kte
+    do i = its,ite
+       rucuten(i,k,j)  = rucuten_hv(i,k)
+       rvcuten(i,k,j)  = rvcuten_hv(i,k)
+       rthcuten(i,k,j) = rthcuten_hv(i,k)
+       rqvcuten(i,k,j) = rqvcuten_hv(i,k)
+    enddo
+ enddo
+
+ if(present(rqccuten))then
+    if(f_qc) then
+       do k = kts,kte
+          do i = its,ite
+             rqccuten(i,k,j) = rqccuten_hv(i,k)
+          enddo
+       enddo
+    endif
+ endif
+
+ if(present(rqicuten))then
+    if(f_qi) then
+       do k = kts,kte
+          do i = its,ite
+             rqicuten(i,k,j) = rqicuten_hv(i,k)
+          enddo
+       enddo
+    endif
+ endif
+
+ end subroutine cu_ntiedtke_block
 
 !=================================================================================================================
  subroutine ntiedtkeinit(rthcuten,rqvcuten,rqccuten,rqicuten, &
