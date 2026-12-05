@@ -106,6 +106,7 @@
                                   config_radt_lw_scheme,    &
                                   config_radt_sw_scheme,    &
                                   config_sfclayer_scheme
+ integer,pointer:: config_nproma
 
 !-----------------------------------------------------------------------------------------------------------------
 !call mpas_log_write('')
@@ -121,6 +122,7 @@
  call mpas_pool_get_config(configs,'config_radt_lw_scheme'   ,config_radt_lw_scheme   )
  call mpas_pool_get_config(configs,'config_radt_sw_scheme'   ,config_radt_sw_scheme   )
  call mpas_pool_get_config(configs,'config_sfclayer_scheme'  ,config_sfclayer_scheme  )
+ call mpas_pool_get_config(configs,'config_nproma'           ,config_nproma           )
 
  call mpas_log_write('')
  call mpas_log_write('----- Setting up physics suite '''//trim(config_physics_suite)//''' -----')
@@ -306,6 +308,12 @@
 
  endif
 
+!checks that the physics blocking size is valid:
+ if(config_nproma < 0) then
+    call physics_error_fatal('config_nproma must be >= 0. Set config_nproma = 0 to process all columns ' // &
+                             'of a thread at once.')
+ endif
+
 !checks if any physics process is called. if not, return:
  moist_physics = .true.
  
@@ -327,6 +335,7 @@
  call mpas_log_write('    config_radt_sw_scheme      = '//trim(config_radt_sw_scheme))
  call mpas_log_write('    config_sfclayer_scheme     = '//trim(config_sfclayer_scheme))
  call mpas_log_write('    config_lsm_scheme          = '//trim(config_lsm_scheme))
+ call mpas_log_write('    config_nproma              = $i',intArgs=(/config_nproma/))
  call mpas_log_write('')
 
  end subroutine physics_namelist_check

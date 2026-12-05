@@ -2436,6 +2436,11 @@
                      description="closure option for shallow convection in Grell-Freitas convection scheme"
                      possible_values="8"/>
 
+                <nml_option name="config_nproma" type="integer" default_value="0" in_defaults="false"
+                     units="-"
+                     description="maximum number of columns passed at once to physics schemes that support blocking (currently cu_ntiedtke); 0 processes all columns owned by a thread at once"
+                     possible_values="Non-negative integer values"/>
+
                 <nml_option name="config_mynn_tkeadvect" type="logical" default_value="false" in_defaults="false"
                      units="-"
                      description="= true:do MYNN TKE advection"
