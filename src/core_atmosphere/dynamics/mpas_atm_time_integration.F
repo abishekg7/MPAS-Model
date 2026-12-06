@@ -53,9 +53,11 @@ module atm_time_integration
 !   real (kind=RKIND), allocatable, dimension(:,:) :: delsq_circulation    ! no longer used -> removed 
    real (kind=RKIND), allocatable, dimension(:,:) :: delsq_vorticity
    real (kind=RKIND), allocatable, dimension(:,:) :: dpdz
+   real (kind=RKIND), allocatable, dimension(:,:) :: edge_flux_w, edge_flux_theta  ! horizontal advective fluxes on edges
    !$acc declare create(qtot)
    !$acc declare create(delsq_theta, delsq_w, delsq_divergence)
    !$acc declare create(delsq_u, delsq_vorticity, dpdz)
+   !$acc declare create(edge_flux_w, edge_flux_theta)
 
    ! Used in atm_advance_scalars
    real (kind=RKIND), dimension(:,:,:), allocatable :: horiz_flux_array
@@ -2232,6 +2234,8 @@ module atm_time_integration
             !!  allocate(delsq_circulation(nVertLevels,nVertices+1))  ! no longer used -> removed
             allocate(delsq_vorticity(nVertLevels,nVertices+1))
             allocate(dpdz(nVertLevels,nCells+1))
+            allocate(edge_flux_w(nVertLevels,nEdges+1))
+            allocate(edge_flux_theta(nVertLevels,nEdges+1))
 
             !$acc parallel default(present)
             !$acc loop vector
@@ -2266,6 +2270,8 @@ module atm_time_integration
 !!            deallocate(delsq_circulation)    ! no longer used -> removed 
             deallocate(delsq_vorticity)
             deallocate(dpdz)
+            deallocate(edge_flux_w)
+            deallocate(edge_flux_theta)
    
             call mpas_timer_stop('atm_compute_dyn_tend')
 
@@ -6273,9 +6279,15 @@ module atm_time_integration
       integer :: iEdge, iCell, iVertex, k, cell1, cell2, vertex1, vertex2, eoe, i, j, iq, iAdvCell
 
       !real (kind=RKIND), parameter :: c_s = 0.125
-      real (kind=RKIND), dimension( nVertLevels+1 ) :: d_diag, d_off_diag, flux_arr
+      real (kind=RKIND), dimension( nVertLevels+1 ) :: d_diag, d_off_diag
       real (kind=RKIND), dimension( nVertLevels + 1 ) :: wduz, wdwz, wdtz, dpzx
-      real (kind=RKIND), dimension( nVertLevels ) :: ru_edge_w, q, u_mix
+      real (kind=RKIND), dimension( nVertLevels ) :: q, u_mix
+
+      ! private work arrays for the hexagonal-edge (nAdvCellsForEdge == 10) advective flux computation
+      integer, dimension(10) :: ica
+      real (kind=RKIND), dimension(10,2) :: swa
+      integer :: ii
+      real (kind=RKIND) :: ru_w
 
 !      real (kind=RKIND), dimension( nVertLevels+1 ) :: d_11, d_22, d_12
 !      real (kind=RKIND), dimension( nVertLevels+1 ) :: dudx, dudy, dvdx, dvdy
@@ -6643,6 +6655,120 @@ module atm_time_integration
       !$acc end parallel
 
 
+!----------- horizontal advective fluxes for w and theta
+
+      !
+      !  Compute the horizontal advective fluxes of w and theta_m once per edge and store them in the
+      !  edge_flux_w and edge_flux_theta scratch arrays; the cell loops below then only accumulate the
+      !  flux divergence. Previously, each edge flux was computed twice (once for each cell sharing the edge).
+      !
+      !  edge_flux_w(k,iEdge)     = (fzm(k)*ru(k,iEdge)+fzp(k)*ru(k-1,iEdge)) * (w at edge, level k),  k = 2, nVertLevels
+      !  edge_flux_theta(k,iEdge) = ru(k,iEdge) * (theta_m at edge, level k),                         k = 1, nVertLevels
+      !
+      !  Fluxes are only computed for edges of owned cells; other columns of the scratch arrays are not set.
+      !  Neither w, theta_m nor ru is modified between here and the use of these fluxes below.
+      !
+
+      !$acc parallel default(present)
+      !$acc loop gang worker private(ica, swa)
+      do iEdge=edgeStart,edgeEnd
+
+         cell1 = cellsOnEdge(1,iEdge)
+         cell2 = cellsOnEdge(2,iEdge)
+
+         if (cell1 <= nCellsSolve .or. cell2 <= nCellsSolve) then  ! only for edges of owned cells
+
+            ! special treatment of calculations involving edges between hexagonal cells
+            ! original code retained in select "default" case
+            select case(nAdvCellsForEdge(iEdge))
+            case(10)
+
+               ! swa(:,1) holds the weights for positive (or +0) flux, swa(:,2) for negative flux;
+               ! adv_coefs +/- adv_coefs_3rd is identical to adv_coefs + sign(1,flux)*adv_coefs_3rd
+               !$acc loop vector
+               do j=1,10
+                  ica(j)   = advCellsForEdge(j,iEdge)
+                  swa(j,1) = adv_coefs(j,iEdge) + adv_coefs_3rd(j,iEdge)
+                  swa(j,2) = adv_coefs(j,iEdge) - adv_coefs_3rd(j,iEdge)
+               end do
+
+               !$acc loop vector private(ru_w, ii)
+               do k=2,nVertLevels
+                  ru_w = fzm(k)*ru(k,iEdge) + fzp(k)*ru(k-1,iEdge)
+                  ii = merge(1, 2, sign(1.0_RKIND,ru_w) > 0.0_RKIND)
+                  edge_flux_w(k,iEdge) = ru_w * ( &
+                       ((((((((swa(1,ii)*w(k,ica(1)) + swa(2,ii)*w(k,ica(2))) &
+                       + swa(3,ii)*w(k,ica(3))) &
+                       + swa(4,ii)*w(k,ica(4))) &
+                       + swa(5,ii)*w(k,ica(5))) &
+                       + swa(6,ii)*w(k,ica(6))) &
+                       + swa(7,ii)*w(k,ica(7))) &
+                       + swa(8,ii)*w(k,ica(8))) &
+                       + swa(9,ii)*w(k,ica(9))) &
+                       + swa(10,ii)*w(k,ica(10)))
+               end do
+
+               !$acc loop vector private(ii)
+               do k=1,nVertLevels
+                  ii = merge(1, 2, sign(1.0_RKIND,ru(k,iEdge)) > 0.0_RKIND)
+                  edge_flux_theta(k,iEdge) = ru(k,iEdge) * ( &
+                       ((((((((swa(1,ii)*theta_m(k,ica(1)) + swa(2,ii)*theta_m(k,ica(2))) &
+                       + swa(3,ii)*theta_m(k,ica(3))) &
+                       + swa(4,ii)*theta_m(k,ica(4))) &
+                       + swa(5,ii)*theta_m(k,ica(5))) &
+                       + swa(6,ii)*theta_m(k,ica(6))) &
+                       + swa(7,ii)*theta_m(k,ica(7))) &
+                       + swa(8,ii)*theta_m(k,ica(8))) &
+                       + swa(9,ii)*theta_m(k,ica(9))) &
+                       + swa(10,ii)*theta_m(k,ica(10)))
+               end do
+
+            case default
+
+               !$acc loop vector
+               do k=1,nVertLevels
+                  edge_flux_w(k,iEdge) = 0.0_RKIND
+                  edge_flux_theta(k,iEdge) = 0.0_RKIND
+               end do
+
+               !$acc loop seq
+               do j=1,nAdvCellsForEdge(iEdge)
+                  iAdvCell = advCellsForEdge(j,iEdge)
+
+                  !$acc loop vector private(ru_w)
+                  do k=2,nVertLevels
+                     ru_w = fzm(k)*ru(k,iEdge) + fzp(k)*ru(k-1,iEdge)
+                     scalar_weight = adv_coefs(j,iEdge) + sign(1.0_RKIND,ru_w) * adv_coefs_3rd(j,iEdge)
+                     edge_flux_w(k,iEdge) = edge_flux_w(k,iEdge) + scalar_weight * w(k,iAdvCell)
+                  end do
+
+                  !$acc loop vector
+                  do k=1,nVertLevels
+                     scalar_weight = adv_coefs(j,iEdge) + sign(1.0_RKIND,ru(k,iEdge))*adv_coefs_3rd(j,iEdge)
+                     edge_flux_theta(k,iEdge) = edge_flux_theta(k,iEdge) + scalar_weight * theta_m(k,iAdvCell)
+                  end do
+               end do
+
+               !$acc loop vector private(ru_w)
+               do k=2,nVertLevels
+                  ru_w = fzm(k)*ru(k,iEdge) + fzp(k)*ru(k-1,iEdge)
+                  edge_flux_w(k,iEdge) = ru_w * edge_flux_w(k,iEdge)
+               end do
+
+               !$acc loop vector
+               do k=1,nVertLevels
+                  edge_flux_theta(k,iEdge) = ru(k,iEdge) * edge_flux_theta(k,iEdge)
+               end do
+
+            end select
+
+         end if
+
+      end do
+      !$acc end parallel
+
+!$OMP BARRIER
+
 !----------- rhs for w
 
       !
@@ -6650,7 +6776,7 @@ module atm_time_integration
       !
 
       !$acc parallel default(present)
-      !$acc loop gang worker private(ru_edge_w, flux_arr)
+      !$acc loop gang worker
       do iCell=cellSolveStart,cellSolveEnd    ! Technically updating fewer cells than before...
 
          !$acc loop vector
@@ -6660,37 +6786,12 @@ module atm_time_integration
 
          !$acc loop seq
          do i=1,nEdgesOnCell(iCell)
-
             iEdge = edgesOnCell(i,iCell)
-            edge_sign = edgesOnCell_sign(i,iCell) * dvEdge(iEdge) * 0.5
-
-            !$acc loop vector
-            do k=2,nVertLevels
-               ru_edge_w(k) = fzm(k)*ru(k,iEdge) + fzp(k)*ru(k-1,iEdge)
-            end do
-
-            !$acc loop vector
-            do k=1,nVertLevels
-               flux_arr(k) = 0.0_RKIND
-            end do
-
-            ! flux_arr stores the value of w at the cell edge used in the horizontal transport
-
-            !$acc loop seq
-            do j=1,nAdvCellsForEdge(iEdge)
-               iAdvCell = advCellsForEdge(j,iEdge)
-
-               !$acc loop vector
-               do k=2,nVertLevels
-                  scalar_weight = adv_coefs(j,iEdge) + sign(1.0_RKIND,ru_edge_w(k)) * adv_coefs_3rd(j,iEdge)
-                  flux_arr(k) = flux_arr(k) + scalar_weight * w(k,iAdvCell)
-               end do
-            end do
 
 !DIR$ IVDEP
             !$acc loop vector
             do k=2,nVertLevels
-               tend_w(k,iCell) = tend_w(k,iCell) - edgesOnCell_sign(i,iCell) * ru_edge_w(k)*flux_arr(k)
+               tend_w(k,iCell) = tend_w(k,iCell) - edgesOnCell_sign(i,iCell) * edge_flux_w(k,iEdge)
             end do
 
          end do
@@ -6810,7 +6911,7 @@ module atm_time_integration
       !
 
       !$acc parallel default(present)
-      !$acc loop gang worker private(flux_arr)
+      !$acc loop gang worker
       do iCell=cellSolveStart,cellSolveEnd    ! Technically updating fewer cells than before...
 
          !$acc loop vector
@@ -6822,26 +6923,10 @@ module atm_time_integration
          do i=1,nEdgesOnCell(iCell)
             iEdge = edgesOnCell(i,iCell)
 
-            !$acc loop vector
-            do k=1,nVertLevels
-               flux_arr(k) = 0.0_RKIND
-            end do
-
-            !$acc loop seq
-            do j=1,nAdvCellsForEdge(iEdge)
-               iAdvCell = advCellsForEdge(j,iEdge)
-
-               !$acc loop vector
-               do k=1,nVertLevels
-                  scalar_weight = adv_coefs(j,iEdge) + sign(1.0_RKIND,ru(k,iEdge))*adv_coefs_3rd(j,iEdge)
-                  flux_arr(k) = flux_arr(k) + scalar_weight* theta_m(k,iAdvCell)
-               end do
-            end do
-
 !DIR$ IVDEP
             !$acc loop vector
             do k=1,nVertLevels
-               tend_theta(k,iCell) = tend_theta(k,iCell) - edgesOnCell_sign(i,iCell) * ru(k,iEdge) * flux_arr(k)
+               tend_theta(k,iCell) = tend_theta(k,iCell) - edgesOnCell_sign(i,iCell) * edge_flux_theta(k,iEdge)
             end do
 
          end do
