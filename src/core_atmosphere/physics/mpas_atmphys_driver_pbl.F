@@ -845,29 +845,29 @@
        call mpas_timer_start('bl_ysu')
        do jb = jts,jte
           call ysu ( &
-                    p3d      = pres_hyd_p , p3di     = pres2_hyd_p , psfc     = psfc_hyd_p , &
-                    t3d      = t_p        , dz8w     = dz_p        , pi3d     = pi_p       , &
-                    u3d      = u_p        , v3d      = v_p         , qv3d     = qv_p       , &
-                    qc3d     = qc_p       , qi3d     = qi_p        , rublten  = rublten_p  , &
-                    rvblten  = rvblten_p  , rthblten = rthblten_p  , rqvblten = rqvblten_p , &
-                    rqcblten = rqcblten_p , rqiblten = rqiblten_p  , flag_qc  = f_qc       , &
+                    p3d = pres_hyd_p(:,:,jb) , p3di = pres2_hyd_p(:,:,jb) , psfc = psfc_hyd_p(:,jb) , &
+                    t3d = t_p(:,:,jb)        , dz8w = dz_p(:,:,jb)        , pi3d = pi_p(:,:,jb)       , &
+                    u3d = u_p(:,:,jb)        , v3d = v_p(:,:,jb)         , qv3d = qv_p(:,:,jb)       , &
+                    qc3d = qc_p(:,:,jb)       , qi3d = qi_p(:,:,jb)        , rublten = rublten_p(:,:,jb)  , &
+                    rvblten = rvblten_p(:,:,jb)  , rthblten = rthblten_p(:,:,jb)  , rqvblten = rqvblten_p(:,:,jb) , &
+                    rqcblten = rqcblten_p(:,:,jb) , rqiblten = rqiblten_p(:,:,jb)  , flag_qc  = f_qc       , &
                     flag_qi  = f_qi       , cp       = cp          , g        = gravity    , &
                     rovcp    = rcp        , rd       = R_d         , rovg     = rdg        , & 
                     ep1      = ep_1       , ep2      = ep_2        , karman   = karman     , &
-                    xlv      = xlv        , rv       = R_v         , znt      = znt_p      , &
-                    ust      = ust_p      , hpbl     = hpbl_p      , psim     = psim_p     , &
-                    psih     = psih_p     , xland    = xland_p     , hfx      = hfx_p      , &
-                    qfx      = qfx_p      , wspd     = wspd_p      , br       = br_p       , &
-                    dt       = dt_pbl     , kpbl2d   = kpbl_p      , exch_h   = kzh_p      , &
-                    exch_m   = kzm_p      , wstar    = wstar_p     , delta    = delta_p    , &
-                    uoce     = uoce_p     , voce     = voce_p      , rthraten = rthraten_p , &
-                    u10      = u10_p      , v10      = v10_p       , ctopo    = ctopo_p    , &
-                    ctopo2   = ctopo2_p   , flag_bep = flag_bep    , idiff    = idiff      , &
+                    xlv      = xlv        , rv       = R_v         , znt = znt_p(:,jb)      , &
+                    ust = ust_p(:,jb)      , hpbl = hpbl_p(:,jb)      , psim = psim_p(:,jb)     , &
+                    psih = psih_p(:,jb)     , xland = xland_p(:,jb)     , hfx = hfx_p(:,jb)      , &
+                    qfx = qfx_p(:,jb)      , wspd = wspd_p(:,jb)      , br = br_p(:,jb)       , &
+                    dt       = dt_pbl     , kpbl2d = kpbl_p(:,jb)      , exch_h = kzh_p(:,:,jb)      , &
+                    exch_m = kzm_p(:,:,jb)      , wstar = wstar_p(:,jb)     , delta = delta_p(:,jb)    , &
+                    uoce = uoce_p(:,jb)     , voce = voce_p(:,jb)      , rthraten = rthraten_p(:,:,jb) , &
+                    u10 = u10_p(:,jb)      , v10 = v10_p(:,jb)       , ctopo = ctopo_p(:,jb)    , &
+                    ctopo2 = ctopo2_p(:,jb)   , flag_bep = flag_bep    , idiff    = idiff      , &
                     ysu_topdown_pblmix = ysu_pblmix ,                                        &
                     errmsg   = errmsg     , errflg   = errflg      ,                         &
-                    ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde  , &
-                    ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme  , &
-                    its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte    &
+                    ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde  , &
+                    ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme  , &
+                    its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte    &
                    )
        enddo
        call mpas_timer_stop('bl_ysu')
@@ -927,33 +927,33 @@
                      f_qc       = f_qc         , f_qi       = f_qi         , f_qs        = f_qs            , &
                      f_qoz      = f_qoz        , f_nc       = f_nc         , f_ni        = f_ni            , &
                      f_nifa     = f_nifa       , f_nwfa     = f_nwfa       , f_nbca      = f_nbca          , &
-                     icloud_bl  = icloud_bl    , delt       = dt_pbl       , dx          = dx_p            , &
-                     xland      = xland_p      , ps         = psfc_hyd_p   , ts          = tsk_p           , &
-                     qsfc       = qsfc_p       , ust        = ust_p        , ch          = ch_p            , &
-                     hfx        = hfx_p        , qfx        = qfx_p        , rmol        = rmol_p          , &
-                     wspd       = wspd_p       , znt        = znt_p        , uoce        = uoce_p          , &
-                     voce       = voce_p       , dz         = dz_p         , u           = u_p             , &
-                     v          = v_p          , w          = w_p          , th          = th_p            , &
-                     tt         = t_p          , p          = pres_hyd_p   , exner       = pi_p            , &
-                     rho        = rho_p        , qv         = qv_p         , qc          = qc_p            , &
-                     qi         = qi_p         , qs         = qs_p         , nc          = nc_p            , &
-                     ni         = ni_p         , nifa       = nifa_p       , nwfa        = nwfa_p          , &
-                     rthraten   = rthraten_p   , pblh       = hpbl_p       , kpbl        = kpbl_p          , &
-                     cldfra_bl  = cldfrabl_p   , qc_bl      = qcbl_p       , qi_bl       = qibl_p          , &
-                     maxwidth   = maxwidthbl_p , maxmf      = maxmfbl_p    , ktop_plume  = kbl_plume_p     , &
-                     ztop_plume = zbl_plume_p  , dqke       = dqke_p       , qke_adv     = qkeadv_p        , &
-                     tsq        = tsq_p        , qsq        = qsq_p        , cov         = cov_p           , &
-                     el_pbl     = elpbl_p      , rublten    = rublten_p    , rvblten     = rvblten_p       , &
-                     rthblten   = rthblten_p   , rqvblten   = rqvblten_p   , rqcblten    = rqcblten_p      , &
-                     rqiblten   = rqiblten_p   , rqsblten   = rqsblten_p   , rncblten    = rncblten_p      , &
-                     rniblten   = rniblten_p   , rnifablten = rnifablten_p , rnwfablten  = rnwfablten_p    , &
-                     edmf_a     = edmfa_p      , edmf_w     = edmfw_p      , edmf_qt     = edmfqt_p        , &
-                     edmf_thl   = edmfthl_p    , edmf_ent   = edmfent_p    , edmf_qc     = edmfqc_p        , &
-                     sub_thl    = subthl_p     , sub_sqv    = subqv_p      , det_thl     = detthl_p        , &
-                     det_sqv    = detqv_p      , exch_h     = kzh_p        , exch_m      = kzm_p           , &
-                     qke        = qke_p        , qwt        = qwt_p        , qshear      = qshear_p        , &
-                     qbuoy      = qbuoy_p      , qdiss      = qdiss_p      , sh3d        = sh3d_p          , &
-                     sm3d       = sm3d_p       , spp_pbl    = spp_pbl      , pattern_spp = pattern_spp_pbl , &
+                     icloud_bl  = icloud_bl    , delt       = dt_pbl       , dx = dx_p(:,jb)            , &
+                     xland = xland_p(:,jb)      , ps = psfc_hyd_p(:,jb)   , ts = tsk_p(:,jb)           , &
+                     qsfc = qsfc_p(:,jb)       , ust = ust_p(:,jb)        , ch = ch_p(:,jb)            , &
+                     hfx = hfx_p(:,jb)        , qfx = qfx_p(:,jb)        , rmol = rmol_p(:,jb)          , &
+                     wspd = wspd_p(:,jb)       , znt = znt_p(:,jb)        , uoce = uoce_p(:,jb)          , &
+                     voce = voce_p(:,jb)       , dz = dz_p(:,:,jb)         , u = u_p(:,:,jb)             , &
+                     v = v_p(:,:,jb)          , w = w_p(:,:,jb)          , th = th_p(:,:,jb)            , &
+                     tt = t_p(:,:,jb)          , p = pres_hyd_p(:,:,jb)   , exner = pi_p(:,:,jb)            , &
+                     rho = rho_p(:,:,jb)        , qv = qv_p(:,:,jb)         , qc = qc_p(:,:,jb)            , &
+                     qi = qi_p(:,:,jb)         , qs = qs_p(:,:,jb)         , nc = nc_p(:,:,jb)            , &
+                     ni = ni_p(:,:,jb)         , nifa = nifa_p(:,:,jb)       , nwfa = nwfa_p(:,:,jb)          , &
+                     rthraten = rthraten_p(:,:,jb)   , pblh = hpbl_p(:,jb)       , kpbl = kpbl_p(:,jb)          , &
+                     cldfra_bl = cldfrabl_p(:,:,jb)   , qc_bl = qcbl_p(:,:,jb)       , qi_bl = qibl_p(:,:,jb)          , &
+                     maxwidth = maxwidthbl_p(:,jb) , maxmf = maxmfbl_p(:,jb)    , ktop_plume = kbl_plume_p(:,jb)     , &
+                     ztop_plume = zbl_plume_p(:,jb)  , dqke = dqke_p(:,:,jb)       , qke_adv = qkeadv_p(:,:,jb)        , &
+                     tsq = tsq_p(:,:,jb)        , qsq = qsq_p(:,:,jb)        , cov = cov_p(:,:,jb)           , &
+                     el_pbl = elpbl_p(:,:,jb)      , rublten = rublten_p(:,:,jb)    , rvblten = rvblten_p(:,:,jb)       , &
+                     rthblten = rthblten_p(:,:,jb)   , rqvblten = rqvblten_p(:,:,jb)   , rqcblten = rqcblten_p(:,:,jb)      , &
+                     rqiblten = rqiblten_p(:,:,jb)   , rqsblten = rqsblten_p(:,:,jb)   , rncblten = rncblten_p(:,:,jb)      , &
+                     rniblten = rniblten_p(:,:,jb)   , rnifablten = rnifablten_p(:,:,jb) , rnwfablten = rnwfablten_p(:,:,jb)    , &
+                     edmf_a = edmfa_p(:,:,jb)      , edmf_w = edmfw_p(:,:,jb)      , edmf_qt = edmfqt_p(:,:,jb)        , &
+                     edmf_thl = edmfthl_p(:,:,jb)    , edmf_ent = edmfent_p(:,:,jb)    , edmf_qc = edmfqc_p(:,:,jb)        , &
+                     sub_thl = subthl_p(:,:,jb)     , sub_sqv = subqv_p(:,:,jb)      , det_thl = detthl_p(:,:,jb)        , &
+                     det_sqv = detqv_p(:,:,jb)      , exch_h = kzh_p(:,:,jb)        , exch_m = kzm_p(:,:,jb)           , &
+                     qke = qke_p(:,:,jb)        , qwt = qwt_p(:,:,jb)        , qshear = qshear_p(:,:,jb)        , &
+                     qbuoy = qbuoy_p(:,:,jb)      , qdiss = qdiss_p(:,:,jb)      , sh3d = sh3d_p(:,:,jb)          , &
+                     sm3d = sm3d_p(:,:,jb)       , spp_pbl    = spp_pbl      , pattern_spp = pattern_spp_pbl(:,:,jb) , &
                      do_restart         = config_do_restart   ,                                              &
                      do_DAcycling       = config_do_DAcycling ,                                              &
                      initflag           = initflag            ,                                              &
@@ -974,9 +974,9 @@
                      bl_mynn_mixscalars = bl_mynn_mixscalars  ,                                              &
                      bl_mynn_cloudmix   = bl_mynn_cloudmix    ,                                              &
                      bl_mynn_mixqt      = bl_mynn_mixqt       ,                                              &
-                     ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,                 &
-                     ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,                 &
-                     its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte ,                 &
+                     ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde ,                 &
+                     ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme ,                 &
+                     its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte ,                 &
                      errmsg = errmsg , errflg = errflg                                                       &
                              )
        enddo

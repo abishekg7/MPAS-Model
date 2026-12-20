@@ -717,32 +717,32 @@
        call mpas_timer_start('sf_noah')
        do jb = jts,jte
           call lsm( &
-                   dz8w        = dz_p        , p8w3d       = pres2_hyd_p  , t3d       = t_p          , &
-                   qv3d        = qv_p        , xland       = xland_p      , xice      = xice_p       , &
-                   ivgtyp      = ivgtyp_p    , isltyp      = isltyp_p     , tmn       = tmn_p        , &
-                   vegfra      = vegfra_p    , shdmin      = shdmin_p     , shdmax    = shdmax_p     , &
-                   snoalb      = snoalb_p    , glw         = glw_p        , gsw       = gsw_p        , &
-                   swdown      = swdown_p    , rainbl      = rainbl_p     , embck     = sfc_emibck_p , &
-                   sr          = sr_p        , qgh         = qgh_p        , cpm       = cpm_p        , &
-                   qz0         = qz0_p       , tsk         = tsk_p        , hfx       = hfx_p        , &
-                   qfx         = qfx_p       , lh          = lh_p         , grdflx    = grdflx_p     , &
-                   qsfc        = qsfc_p      , cqs2        = cqs2_p       , chs       = chs_p        , &
-                   chs2        = chs2_p      , snow        = snow_p       , snowc     = snowc_p      , &
-                   snowh       = snowh_p     , canwat      = canwat_p     , smstav    = smstav_p     , &
-                   smstot      = smstot_p    , sfcrunoff   = sfcrunoff_p  , udrunoff  = udrunoff_p   , &
-                   acsnom      = acsnom_p    , acsnow      = acsnow_p     , snotime   = snotime_p    , &
-                   snopcx      = snopcx_p    , emiss       = sfc_emiss_p  , rib       = br_p         , &
-                   potevp      = potevp_p    , albedo      = sfc_albedo_p , albbck    = sfc_albbck_p , &
-                   z0          = z0_p        , znt         = znt_p        , lai       = lai_p        , &
-                   noahres     = noahres_p   , chklowq     = chklowq_p    , sh2o      = sh2o_p       , &
-                   smois       = smois_p     , tslb        = tslb_p       , smcrel    = smcrel_p     , &
+                   dz8w = dz_p(:,:,jb)        , p8w3d = pres2_hyd_p(:,:,jb)  , t3d = t_p(:,:,jb)          , &
+                   qv3d = qv_p(:,:,jb)        , xland = xland_p(:,jb)      , xice = xice_p(:,jb)       , &
+                   ivgtyp = ivgtyp_p(:,jb)    , isltyp = isltyp_p(:,jb)     , tmn = tmn_p(:,jb)        , &
+                   vegfra = vegfra_p(:,jb)    , shdmin = shdmin_p(:,jb)     , shdmax = shdmax_p(:,jb)     , &
+                   snoalb = snoalb_p(:,jb)    , glw = glw_p(:,jb)        , gsw = gsw_p(:,jb)        , &
+                   swdown = swdown_p(:,jb)    , rainbl = rainbl_p(:,jb)     , embck = sfc_emibck_p(:,jb) , &
+                   sr = sr_p(:,jb)        , qgh = qgh_p(:,jb)        , cpm = cpm_p(:,jb)        , &
+                   qz0 = qz0_p(:,jb)       , tsk = tsk_p(:,jb)        , hfx = hfx_p(:,jb)        , &
+                   qfx = qfx_p(:,jb)       , lh = lh_p(:,jb)         , grdflx = grdflx_p(:,jb)     , &
+                   qsfc = qsfc_p(:,jb)      , cqs2 = cqs2_p(:,jb)       , chs = chs_p(:,jb)        , &
+                   chs2 = chs2_p(:,jb)      , snow = snow_p(:,jb)       , snowc = snowc_p(:,jb)      , &
+                   snowh = snowh_p(:,jb)     , canwat = canwat_p(:,jb)     , smstav = smstav_p(:,jb)     , &
+                   smstot = smstot_p(:,jb)    , sfcrunoff = sfcrunoff_p(:,jb)  , udrunoff = udrunoff_p(:,jb)   , &
+                   acsnom = acsnom_p(:,jb)    , acsnow = acsnow_p(:,jb)     , snotime = snotime_p(:,jb)    , &
+                   snopcx = snopcx_p(:,jb)    , emiss = sfc_emiss_p(:,jb)  , rib = br_p(:,jb)         , &
+                   potevp = potevp_p(:,jb)    , albedo = sfc_albedo_p(:,jb) , albbck = sfc_albbck_p(:,jb) , &
+                   z0 = z0_p(:,jb)        , znt = znt_p(:,jb)        , lai = lai_p(:,jb)        , &
+                   noahres = noahres_p(:,jb)   , chklowq = chklowq_p(:,jb)    , sh2o = sh2o_p(:,:,jb)       , &
+                   smois = smois_p(:,:,jb)     , tslb = tslb_p(:,:,jb)       , smcrel = smcrel_p(:,:,jb)     , &
                    dzs         = dzs_p       , isurban     = isurban      , isice     = isice        , &
                    rovcp       = rcp         , dt          = dt_pbl       , myj       = myj          , &
                    itimestep   = itimestep   , frpcpn      = frpcpn       , rdlai2d   = rdlai2d      , &
-                   opt_thcnd   = opt_thcnd   , ua_phys     = ua_phys      , flx4_2d   = flxsnow_p    , &
-                   fvb_2d      = fvbsnow_p   , fbur_2d     = fbursnow_p   , fgsn_2d   = fgsnsnow_p   , &
-                   utype_urb2d = utype_urb_p , frc_urb2d   = frc_urb_p    , ust_urb2d = ust_urb_p    , &
-                   swddir      = swddir_p    , swddif      = swddif_p     , fasdas    = fasdas       , &
+                   opt_thcnd   = opt_thcnd   , ua_phys     = ua_phys      , flx4_2d = flxsnow_p(:,jb)    , &
+                   fvb_2d = fvbsnow_p(:,jb)   , fbur_2d = fbursnow_p(:,jb)   , fgsn_2d = fgsnsnow_p(:,jb)   , &
+                   utype_urb2d = utype_urb_p(:,jb) , frc_urb2d = frc_urb_p(:,jb)    , ust_urb2d = ust_urb_p(:,jb)    , &
+                   swddir = swddir_p(:,jb)    , swddif = swddif_p(:,jb)     , fasdas    = fasdas       , &
                    julian      = 0           , julyr       = 0            ,                            &
                    num_soil_layers  = num_soils         ,                                              &
                    xice_threshold   = xice_threshold    ,                                              &
@@ -757,9 +757,9 @@
                    urban_map_bd     = nurb , urban_map_wd    = nurb  ,                                 &
                    urban_map_gbd    = nurb , urban_map_fbd   = nurb  ,                                 &
                    urban_map_zgrd   = nurb ,                                                           &
-                   ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,             &
-                   ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,             &
-                   its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte               &
+                   ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde ,             &
+                   ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme ,             &
+                   its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte               &
                   )
        enddo
        call mpas_timer_stop('sf_noah')

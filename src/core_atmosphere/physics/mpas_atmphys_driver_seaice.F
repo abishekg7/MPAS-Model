@@ -500,20 +500,20 @@
     case("sf_noah")
        do jb = jts,jte
           call seaice_noah( &
-                   dz8w   = dz_p         , p8w3d     = pres2_hyd_p , t3d      = t_p         , &
-                   qv3d   = qv_p         , xice      = xice_p      , snoalb2d = snoalb_p    , &
-                   glw    = glw_p        , swdown    = swdown_p    , rainbl   = rainbl_p    , &
-                   sr     = sr_p         , qgh       = qgh_p       , tsk      = tsk_p       , &
-                   hfx    = hfx_p        , qfx       =  qfx_p      , lh       = lh_p        , &
-                   grdflx = grdflx_p     , qsfc      = qsfc_p      , emiss    = sfc_emiss_p , &
-                   albedo = sfc_albedo_p , rib       = br_p        , cqs2     = cqs2_p      , &
-                   chs    = chs_p        , chs2      = chs2_p      , z02d     = z0_p        , &
-                   znt    = znt_p        , tslb      = tslb_p      , snow     = snow_p      , &
-                   snowc  = snowc_p      , snowh2d   = snowh_p     , acsnow   = acsnow_p    , &
-                   acsnom = acsnom_p     , sfcrunoff = sfcrunoff_p , albsi    = albsi_p     , &
-                   snowsi = snowsi_p     , icedepth  = icedepth_p  , dt       = dt_pbl      , &
-                   frpcpn = frpcpn       , noahres = noahres_p     , potevp  = potevp_p     , &
-                   snopcx    = snopcx_p                                                     , &
+                   dz8w = dz_p(:,:,jb)         , p8w3d = pres2_hyd_p(:,:,jb) , t3d = t_p(:,:,jb)         , &
+                   qv3d = qv_p(:,:,jb)         , xice = xice_p(:,jb)      , snoalb2d = snoalb_p(:,jb)    , &
+                   glw = glw_p(:,jb)        , swdown = swdown_p(:,jb)    , rainbl = rainbl_p(:,jb)    , &
+                   sr = sr_p(:,jb)         , qgh = qgh_p(:,jb)       , tsk = tsk_p(:,jb)       , &
+                   hfx = hfx_p(:,jb)        , qfx = qfx_p(:,jb)      , lh = lh_p(:,jb)        , &
+                   grdflx = grdflx_p(:,jb)     , qsfc = qsfc_p(:,jb)      , emiss = sfc_emiss_p(:,jb) , &
+                   albedo = sfc_albedo_p(:,jb) , rib = br_p(:,jb)        , cqs2 = cqs2_p(:,jb)      , &
+                   chs = chs_p(:,jb)        , chs2 = chs2_p(:,jb)      , z02d = z0_p(:,jb)        , &
+                   znt = znt_p(:,jb)        , tslb = tslb_p(:,:,jb)      , snow = snow_p(:,jb)      , &
+                   snowc = snowc_p(:,jb)      , snowh2d = snowh_p(:,jb)     , acsnow = acsnow_p(:,jb)    , &
+                   acsnom = acsnom_p(:,jb)     , sfcrunoff = sfcrunoff_p(:,jb) , albsi = albsi_p(:,jb)     , &
+                   snowsi = snowsi_p(:,jb)     , icedepth = icedepth_p(:,jb)  , dt       = dt_pbl      , &
+                   frpcpn = frpcpn       , noahres = noahres_p(:,jb)     , potevp = potevp_p(:,jb)     , &
+                   snopcx = snopcx_p(:,jb)                                                     , &
                    seaice_albedo_opt        = seaice_albedo_opt        ,                      &
                    seaice_albedo_default    = seaice_albedo_default    ,                      &
                    seaice_thickness_opt     = seaice_thickness_opt     ,                      &
@@ -524,9 +524,9 @@
                    xice_threshold           = xice_threshold           ,                      &
                    num_soil_layers          = num_soils                ,                      &
                    sf_urban_physics         = sf_urban_physics         ,                      &
-                   ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,    &
-                   ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,    &
-                   its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte      &
+                   ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde ,    &
+                   ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme ,    &
+                   its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte      &
                           )
        enddo
 
@@ -534,18 +534,18 @@
     case("sf_noahmp")
        do jb = jts,jte
           call seaice_noah( &
-                   dz8w   = dz_p         , p8w3d     = pres2_hyd_p , t3d      = t_p         , &
-                   qv3d   = qv_p         , xice      = xice_p      , snoalb2d = snoalb_p    , &
-                   glw    = glw_p        , swdown    = swdown_p    , rainbl   = rainbl_p    , &
-                   sr     = sr_p         , qgh       = qgh_p       , tsk      = tsk_p       , &
-                   hfx    = hfx_p        , qfx       =  qfx_p      , lh       = lh_p        , &
-                   grdflx = grdflx_p     , qsfc      = qsfc_p      , emiss    = sfc_emiss_p , &
-                   albedo = sfc_albedo_p , rib       = br_p        , cqs2     = cqs2_p      , &
-                   chs    = chs_p        , chs2      = chs2_p      , z02d     = z0_p        , &
-                   znt    = znt_p        , tslb      = tslb_p      , snow     = snow_p      , &
-                   snowc  = snowc_p      , snowh2d   = snowh_p     , acsnow   = acsnow_p    , &
-                   acsnom = acsnom_p     , sfcrunoff = sfcrunoff_p , albsi    = albsi_p     , &
-                   snowsi = snowsi_p     , icedepth  = icedepth_p  , dt       = dt_pbl      , &
+                   dz8w = dz_p(:,:,jb)         , p8w3d = pres2_hyd_p(:,:,jb) , t3d = t_p(:,:,jb)         , &
+                   qv3d = qv_p(:,:,jb)         , xice = xice_p(:,jb)      , snoalb2d = snoalb_p(:,jb)    , &
+                   glw = glw_p(:,jb)        , swdown = swdown_p(:,jb)    , rainbl = rainbl_p(:,jb)    , &
+                   sr = sr_p(:,jb)         , qgh = qgh_p(:,jb)       , tsk = tsk_p(:,jb)       , &
+                   hfx = hfx_p(:,jb)        , qfx = qfx_p(:,jb)      , lh = lh_p(:,jb)        , &
+                   grdflx = grdflx_p(:,jb)     , qsfc = qsfc_p(:,jb)      , emiss = sfc_emiss_p(:,jb) , &
+                   albedo = sfc_albedo_p(:,jb) , rib = br_p(:,jb)        , cqs2 = cqs2_p(:,jb)      , &
+                   chs = chs_p(:,jb)        , chs2 = chs2_p(:,jb)      , z02d = z0_p(:,jb)        , &
+                   znt = znt_p(:,jb)        , tslb = tslb_p(:,:,jb)      , snow = snow_p(:,jb)      , &
+                   snowc = snowc_p(:,jb)      , snowh2d = snowh_p(:,jb)     , acsnow = acsnow_p(:,jb)    , &
+                   acsnom = acsnom_p(:,jb)     , sfcrunoff = sfcrunoff_p(:,jb) , albsi = albsi_p(:,jb)     , &
+                   snowsi = snowsi_p(:,jb)     , icedepth = icedepth_p(:,jb)  , dt       = dt_pbl      , &
                    frpcpn = frpcpn       ,                                                    &
                    seaice_albedo_opt        = seaice_albedo_opt        ,                      &
                    seaice_albedo_default    = seaice_albedo_default    ,                      &
@@ -557,9 +557,9 @@
                    xice_threshold           = xice_threshold           ,                      &
                    num_soil_layers          = num_soils                ,                      &
                    sf_urban_physics         = sf_urban_physics         ,                      &
-                   ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,    &
-                   ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,    &
-                   its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte      &
+                   ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde ,    &
+                   ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme ,    &
+                   its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte      &
                           )
        enddo
 

@@ -374,16 +374,16 @@
        call mpas_timer_start('mp_kessler')
        do jb = jts,jte
           call kessler( &
-                     t        = th_p      , qv    = qv_p  , qc     = qc_p     ,                &
-                     qr       = qr_p      , rho   = rho_p , pii    = pi_p     ,                &
-                     dt_in    = dt_microp , z     = z_p   , xlv    = xlv      ,                &
+                     t = th_p(:,:,jb)      , qv = qv_p(:,:,jb)  , qc = qc_p(:,:,jb)     ,                &
+                     qr = qr_p(:,:,jb)      , rho = rho_p(:,:,jb) , pii = pi_p(:,:,jb)     ,                &
+                     dt_in    = dt_microp , z = z_p(:,:,jb)   , xlv    = xlv      ,                &
                      cp       = cp        , ep2   = ep_2  , svp1   = svp1     ,                &
                      svp2     = svp2      , svp3  = svp3  , svpt0  = svpt0    ,                &
-                     rhowater = rho_w     , dz8w  = dz_p  , rainnc = rainnc_p ,                &
-                     rainncv  = rainncv_p ,                                                    &
-                     ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde   , &
-                     ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme   , &
-                     its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte     &
+                     rhowater = rho_w     , dz8w = dz_p(:,:,jb)  , rainnc = rainnc_p(:,jb) ,                &
+                     rainncv = rainncv_p(:,jb) ,                                                    &
+                     ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde   , &
+                     ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme   , &
+                     its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte     &
                       )
        enddo
        call mpas_timer_stop('mp_kessler')
@@ -394,20 +394,20 @@
        do while (istep .le. n_microp)
        do jb = jts,jte
           call mp_gt_driver( &
-                     th        = th_p        , qv         = qv_p         , qc         = qc_p         , &
-                     qr        = qr_p        , qi         = qi_p         , qs         = qs_p         , &
-                     qg        = qg_p        , ni         = ni_p         , nr         = nr_p         , &
-                     pii       = pi_p        , p          = pres_p       , dz         = dz_p         , &
-                     w         = w_p         , dt_in      = dt_microp    , itimestep  = itimestep    , &
-                     rainnc    = rainnc_p    , rainncv    = rainncv_p    , snownc     = snownc_p     , &
-                     snowncv   = snowncv_p   , graupelnc  = graupelnc_p  , graupelncv = graupelncv_p , &
-                     sr        = sr_p        , rainprod   = rainprod_p   , evapprod   = evapprod_p   , &
-                     re_cloud  = recloud_p   , re_ice     = reice_p      , re_snow    = resnow_p     , &
+                     th = th_p(:,:,jb)        , qv = qv_p(:,:,jb)         , qc = qc_p(:,:,jb)         , &
+                     qr = qr_p(:,:,jb)        , qi = qi_p(:,:,jb)         , qs = qs_p(:,:,jb)         , &
+                     qg = qg_p(:,:,jb)        , ni = ni_p(:,:,jb)         , nr = nr_p(:,:,jb)         , &
+                     pii = pi_p(:,:,jb)        , p = pres_p(:,:,jb)       , dz = dz_p(:,:,jb)         , &
+                     w = w_p(:,:,jb)         , dt_in      = dt_microp    , itimestep  = itimestep    , &
+                     rainnc = rainnc_p(:,jb)    , rainncv = rainncv_p(:,jb)    , snownc = snownc_p(:,jb)     , &
+                     snowncv = snowncv_p(:,jb)   , graupelnc = graupelnc_p(:,jb)  , graupelncv = graupelncv_p(:,jb) , &
+                     sr = sr_p(:,jb)        , rainprod = rainprod_p(:,:,jb)   , evapprod = evapprod_p(:,:,jb)   , &
+                     re_cloud = recloud_p(:,:,jb)   , re_ice = reice_p(:,:,jb)      , re_snow = resnow_p(:,:,jb)     , &
                      has_reqc  = has_reqc    , has_reqi   = has_reqi     , has_reqs   = has_reqs     , &
-                     ntc       = ntc_p       , muc        = muc_p                                    , &
-                     ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde           , &
-                     ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme           , &
-                     its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte             &
+                     ntc = ntc_p(:,jb)       , muc = muc_p(:,jb)                                    , &
+                     ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde           , &
+                     ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme           , &
+                     its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte             &
                               )
        enddo
        istep = istep + 1
@@ -420,22 +420,22 @@
        do while (istep .le. n_microp)
        do jb = jts,jte
           call mp_gt_driver( &
-                     th        = th_p        , qv         = qv_p         , qc         = qc_p         , &
-                     qr        = qr_p        , qi         = qi_p         , qs         = qs_p         , &
-                     qg        = qg_p        , ni         = ni_p         , nr         = nr_p         , &
-                     pii       = pi_p        , p          = pres_p       , dz         = dz_p         , &
-                     w         = w_p         , dt_in      = dt_microp    , itimestep  = itimestep    , &
-                     rainnc    = rainnc_p    , rainncv    = rainncv_p    , snownc     = snownc_p     , &
-                     snowncv   = snowncv_p   , graupelnc  = graupelnc_p  , graupelncv = graupelncv_p , &
-                     sr        = sr_p        , rainprod   = rainprod_p   , evapprod   = evapprod_p   , &
-                     re_cloud  = recloud_p   , re_ice     = reice_p      , re_snow    = resnow_p     , &
+                     th = th_p(:,:,jb)        , qv = qv_p(:,:,jb)         , qc = qc_p(:,:,jb)         , &
+                     qr = qr_p(:,:,jb)        , qi = qi_p(:,:,jb)         , qs = qs_p(:,:,jb)         , &
+                     qg = qg_p(:,:,jb)        , ni = ni_p(:,:,jb)         , nr = nr_p(:,:,jb)         , &
+                     pii = pi_p(:,:,jb)        , p = pres_p(:,:,jb)       , dz = dz_p(:,:,jb)         , &
+                     w = w_p(:,:,jb)         , dt_in      = dt_microp    , itimestep  = itimestep    , &
+                     rainnc = rainnc_p(:,jb)    , rainncv = rainncv_p(:,jb)    , snownc = snownc_p(:,jb)     , &
+                     snowncv = snowncv_p(:,jb)   , graupelnc = graupelnc_p(:,jb)  , graupelncv = graupelncv_p(:,jb) , &
+                     sr = sr_p(:,jb)        , rainprod = rainprod_p(:,:,jb)   , evapprod = evapprod_p(:,:,jb)   , &
+                     re_cloud = recloud_p(:,:,jb)   , re_ice = reice_p(:,:,jb)      , re_snow = resnow_p(:,:,jb)     , &
                      has_reqc  = has_reqc    , has_reqi   = has_reqi     , has_reqs   = has_reqs     , &
-                     nc        = nc_p        , nifa       = nifa_p       , nwfa       = nwfa_p       , &
-                     nifa2d    = nifa2d_p    , nwfa2d     = nwfa2d_p     , ntc        = ntc_p        , &
-                     muc       = muc_p       ,                                                         &
-                     ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde           , &
-                     ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme           , &
-                     its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte             &
+                     nc = nc_p(:,:,jb)        , nifa = nifa_p(:,:,jb)       , nwfa = nwfa_p(:,:,jb)       , &
+                     nifa2d = nifa2d_p(:,jb)    , nwfa2d = nwfa2d_p(:,jb)     , ntc = ntc_p(:,jb)        , &
+                     muc = muc_p(:,jb)       ,                                                         &
+                     ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde           , &
+                     ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme           , &
+                     its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte             &
                               )
        enddo
           istep = istep + 1
@@ -446,26 +446,26 @@
        call mpas_timer_start('mp_wsm6')
        do jb = jts,jte
           call wsm6( &
-                     th        = th_p        , q          = qv_p         , qc        = qc_p      , &
-                     qr        = qr_p        , qi         = qi_p         , qs        = qs_p      , &
-                     qg        = qg_p        , den        = rho_p        , pii       = pi_p      , &
-                     p         = pres_p      , delz       = dz_p         , delt      = dt_microp , &
+                     th = th_p(:,:,jb)        , q = qv_p(:,:,jb)         , qc = qc_p(:,:,jb)      , &
+                     qr = qr_p(:,:,jb)        , qi = qi_p(:,:,jb)         , qs = qs_p(:,:,jb)      , &
+                     qg = qg_p(:,:,jb)        , den = rho_p(:,:,jb)        , pii = pi_p(:,:,jb)      , &
+                     p = pres_p(:,:,jb)      , delz = dz_p(:,:,jb)         , delt      = dt_microp , &
                      g         = gravity     , cpd        = cp           , cpv       = cpv       , &
                      rd        = R_d         , rv         = R_v          , t0c       = svpt0     , &
                      ep1       = ep_1        , ep2        = ep_2         , qmin      = epsilon   , &
                      xls       = xls         , xlv0       = xlv          , xlf0      = xlf       , &
                      den0      = rho_a       , denr       = rho_w        , cliq      = cliq      , &
-                     cice      = cice        , psat       = psat         , rain      = rainnc_p  , &
-                     rainncv   = rainncv_p   , snow       = snownc_p     , snowncv   = snowncv_p , &
-                     graupel   = graupelnc_p , graupelncv = graupelncv_p , sr        = sr_p      , &
-                     re_cloud  = recloud_p   , re_ice     = reice_p      , re_snow   = resnow_p  , &
+                     cice      = cice        , psat       = psat         , rain = rainnc_p(:,jb)  , &
+                     rainncv = rainncv_p(:,jb)   , snow = snownc_p(:,jb)     , snowncv = snowncv_p(:,jb) , &
+                     graupel = graupelnc_p(:,jb) , graupelncv = graupelncv_p(:,jb) , sr = sr_p(:,jb)      , &
+                     re_cloud = recloud_p(:,:,jb)   , re_ice = reice_p(:,:,jb)      , re_snow = resnow_p(:,:,jb)  , &
                      has_reqc  = has_reqc    , has_reqi   = has_reqi     , has_reqs  = has_reqs  , &
                      re_qc_bg  = re_qc_bg    , re_qi_bg   = re_qi_bg     , re_qs_bg  = re_qs_bg  , &
                      re_qc_max = re_qc_max   , re_qi_max  = re_qi_max    , re_qs_max = re_qs_max , &
                      errmsg    = errmsg      , errflg     = errflg                               , &
-                     ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde       , &
-                     ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme       , &
-                     its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte         &
+                     ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde       , &
+                     ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme       , &
+                     its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte         &
                   )
        enddo
        call mpas_timer_stop('mp_wsm6')

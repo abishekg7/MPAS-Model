@@ -221,12 +221,12 @@
       call mpas_timer_start('cal_cldfra3')
       do jb = jts,jte
          call cal_cldfra3( &
-              cldfra = cldfrac_p , qv     = qvrad_p    , qc = qcrad_p , qi  = qirad_p , &
-              qs     = qsrad_p   , p      = pres_hyd_p , t  = t_p     , rho = rho_p   , &
-              xland  = xland_p   , gridkm = dx_p       ,                                &
-              ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,   &
-              ims = ims , ime = ime , jms = jms , jme = jme , kms = kds , kme = kme ,   &
-              its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte     &
+              cldfra = cldfrac_p(:,:,jb) , qv = qvrad_p(:,:,jb)    , qc = qcrad_p(:,:,jb) , qi = qirad_p(:,:,jb) , &
+              qs = qsrad_p(:,:,jb)   , p = pres_hyd_p(:,:,jb) , t = t_p(:,:,jb)     , rho = rho_p(:,:,jb)   , &
+              xland = xland_p(:,jb)   , gridkm = dx_p(:,jb)       ,                                &
+              ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde ,   &
+              ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kds , kme = kme ,   &
+              its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte     &
                          )
       enddo
       call mpas_timer_stop('cal_cldfra3')

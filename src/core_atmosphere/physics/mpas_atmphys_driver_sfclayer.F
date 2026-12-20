@@ -906,62 +906,62 @@
        call mpas_timer_start('sf_monin_obukhov')
        do jb = jts,jte
           call sfclay( &
-                      p3d      = pres_hyd_p , psfc     = psfc_p     , t3d      = t_p        , &
-                      u3d      = u_p        , v3d      = v_p        , qv3d     = qv_p       , &
-                      dz8w     = dz_p       , cp       = cp         , g        = gravity    , &
+                      p3d = pres_hyd_p(:,:,jb) , psfc = psfc_p(:,jb)     , t3d = t_p(:,:,jb)        , &
+                      u3d = u_p(:,:,jb)        , v3d = v_p(:,:,jb)        , qv3d = qv_p(:,:,jb)       , &
+                      dz8w = dz_p(:,:,jb)       , cp       = cp         , g        = gravity    , &
                       rovcp    = rcp        , R        = R_d        , xlv      = xlv        , &
-                      chs      = chs_p      , chs2     = chs2_p     , cqs2     = cqs2_p     , &
-                      cpm      = cpm_p      , znt      = znt_p      , ust      = ust_p      , &
-                      pblh     = hpbl_p     , mavail   = mavail_p   , zol      = zol_p      , &
-                      mol      = mol_p      , regime   = regime_p   , psim     = psim_p     , &
-                      psih     = psih_p     , fm       = fm_p       , fh       = fh_p       , &
-                      xland    = xland_p    , hfx      = hfx_p      , qfx      = qfx_p      , &
-                      lh       = lh_p       , tsk      = tsk_p      , flhc     = flhc_p     , &
-                      flqc     = flqc_p     , qgh      = qgh_p      , qsfc     = qsfc_p     , &
-                      rmol     = rmol_p     , u10      = u10_p      , v10      = v10_p      , &
-                      th2      = th2m_p     , t2       = t2m_p      , q2       = q2_p       , &
-                      gz1oz0   = gz1oz0_p   , wspd     = wspd_p     , br       = br_p       , &
-                      isfflx   = isfflx     , dx       = dx_p       , svp1     = svp1       , &
+                      chs = chs_p(:,jb)      , chs2 = chs2_p(:,jb)     , cqs2 = cqs2_p(:,jb)     , &
+                      cpm = cpm_p(:,jb)      , znt = znt_p(:,jb)      , ust = ust_p(:,jb)      , &
+                      pblh = hpbl_p(:,jb)     , mavail = mavail_p(:,jb)   , zol = zol_p(:,jb)      , &
+                      mol = mol_p(:,jb)      , regime = regime_p(:,jb)   , psim = psim_p(:,jb)     , &
+                      psih = psih_p(:,jb)     , fm = fm_p(:,jb)       , fh = fh_p(:,jb)       , &
+                      xland = xland_p(:,jb)    , hfx = hfx_p(:,jb)      , qfx = qfx_p(:,jb)      , &
+                      lh = lh_p(:,jb)       , tsk = tsk_p(:,jb)      , flhc = flhc_p(:,jb)     , &
+                      flqc = flqc_p(:,jb)     , qgh = qgh_p(:,jb)      , qsfc = qsfc_p(:,jb)     , &
+                      rmol = rmol_p(:,jb)     , u10 = u10_p(:,jb)      , v10 = v10_p(:,jb)      , &
+                      th2 = th2m_p(:,jb)     , t2 = t2m_p(:,jb)      , q2 = q2_p(:,jb)       , &
+                      gz1oz0 = gz1oz0_p(:,jb)   , wspd = wspd_p(:,jb)     , br = br_p(:,jb)       , &
+                      isfflx   = isfflx     , dx = dx_p(:,jb)       , svp1     = svp1       , &
                       svp2     = svp2       , svp3     = svp3       , svpt0    = svpt0      , &
                       ep1      = ep_1       , ep2      = ep_2       , karman   = karman     , &
                       eomeg    = eomeg      , stbolt   = stbolt     , P1000mb  = P0         , &
-                      ustm     = ustm_p     , ck       = ck_p       , cka      = cka_p      , &
-                      cd       = cd_p       , cda      = cda_p      , isftcflx = isftcflx   , &
+                      ustm = ustm_p(:,jb)     , ck = ck_p(:,jb)       , cka = cka_p(:,jb)      , &
+                      cd = cd_p(:,jb)       , cda = cda_p(:,jb)      , isftcflx = isftcflx   , &
                       iz0tlnd  = iz0tlnd    , scm_force_flux = scm_force_flux               , &
-                      ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde , &
-                      ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme , &
-                      its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte   &
+                      ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde , &
+                      ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme , &
+                      its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte   &
                      )
        enddo
 
        if(config_frac_seaice) then
           do jb = jts,jte
              call sfclay( &
-                         p3d      = pres_hyd_p , psfc     = psfc_p     , t3d      = t_p        , &
-                         u3d      = u_p        , v3d      = v_p        , qv3d     = qv_p       , &
-                         dz8w     = dz_p       , cp       = cp         , g        = gravity    , &
+                         p3d = pres_hyd_p(:,:,jb) , psfc = psfc_p(:,jb)     , t3d = t_p(:,:,jb)        , &
+                         u3d = u_p(:,:,jb)        , v3d = v_p(:,:,jb)        , qv3d = qv_p(:,:,jb)       , &
+                         dz8w = dz_p(:,:,jb)       , cp       = cp         , g        = gravity    , &
                          rovcp    = rcp        , R        = R_d        , xlv      = xlv        , &
-                         chs      = chs_sea    , chs2     = chs2_sea   , cqs2     = cqs2_sea   , &
-                         cpm      = cpm_sea    , znt      = znt_sea    , ust      = ust_sea    , &
-                         pblh     = hpbl_p     , mavail   = mavail_sea , zol      = zol_sea    , &
-                         mol      = mol_sea    , regime   = regime_sea , psim     = psim_sea   , &
-                         psih     = psih_sea   , fm       = fm_sea     , fh       = fh_sea     , &
-                         xland    = xland_sea  , hfx      = hfx_sea    , qfx      = qfx_sea    , &
-                         lh       = lh_sea     , tsk      = tsk_sea    , flhc     = flhc_sea   , &
-                         flqc     = flqc_sea   , qgh      = qgh_sea    , qsfc     = qsfc_sea   , &
-                         rmol     = rmol_sea   , u10      = u10_sea    , v10      = v10_sea    , &
-                         th2      = th2m_sea   ,  t2      = t2m_sea    , q2       = q2_sea     , &
-                         gz1oz0   = gz1oz0_sea , wspd     = wspd_sea   , br       = br_sea     , &
-                         isfflx   = isfflx     , dx       = dx_p       , svp1     = svp1       , &
+                         chs = chs_sea(:,jb)    , chs2 = chs2_sea(:,jb)   , cqs2 = cqs2_sea(:,jb)   , &
+                         cpm = cpm_sea(:,jb)    , znt = znt_sea(:,jb)    , ust = ust_sea(:,jb)    , &
+                         pblh = hpbl_p(:,jb)     , mavail = mavail_sea(:,jb) , zol = zol_sea(:,jb)    , &
+                         mol = mol_sea(:,jb)    , regime = regime_sea(:,jb) , psim = psim_sea(:,jb)   , &
+                         psih = psih_sea(:,jb)   , fm = fm_sea(:,jb)     , fh = fh_sea(:,jb)     , &
+                         xland = xland_sea(:,jb)  , hfx = hfx_sea(:,jb)    , qfx = qfx_sea(:,jb)    , &
+                         lh = lh_sea(:,jb)     , tsk = tsk_sea(:,jb)    , flhc = flhc_sea(:,jb)   , &
+                         flqc = flqc_sea(:,jb)   , qgh = qgh_sea(:,jb)    , qsfc = qsfc_sea(:,jb)   , &
+                         rmol = rmol_sea(:,jb)   , u10 = u10_sea(:,jb)    , v10 = v10_sea(:,jb)    , &
+                         th2 = th2m_sea(:,jb)   ,  t2 = t2m_sea(:,jb)    , q2 = q2_sea(:,jb)     , &
+                         gz1oz0 = gz1oz0_sea(:,jb) , wspd = wspd_sea(:,jb)   , br = br_sea(:,jb)     , &
+                         isfflx   = isfflx     , dx = dx_p(:,jb)       , svp1     = svp1       , &
                          svp2     = svp2       , svp3     = svp3       , svpt0    = svpt0      , &
                          ep1      = ep_1       , ep2      = ep_2       , karman   = karman     , &
                          eomeg    = eomeg      , stbolt   = stbolt     , P1000mb  = P0         , &
-                         ustm     = ustm_sea   , ck       = ck_sea     , cka      = cka_sea    , &
-                         cd       = cd_sea     , cda      = cda_sea    , isftcflx = isftcflx   , &
+                         ustm = ustm_sea(:,jb)   , ck = ck_sea(:,jb)     , cka = cka_sea(:,jb)    , &
+                         cd = cd_sea(:,jb)     , cda = cda_sea(:,jb)    , isftcflx = isftcflx   , &
                          iz0tlnd  = iz0tlnd    , scm_force_flux = scm_force_flux               , &
-                         ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde , &
-                         ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme , &
-                         its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte   &
+                         ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde , &
+                         ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme , &
+                         its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte   &
                         )
           enddo
        endif
@@ -971,64 +971,64 @@
        call mpas_timer_start('sf_monin_obukhov_rev')
        do jb = jts,jte
           call sfclayrev( &
-                  p3d          = pres_hyd_p     , psfc        = psfc_p       , t3d            = t_p            , &
-                  u3d          = u_p            , v3d         = v_p          , qv3d           = qv_p           , &
-                  dz8w         = dz_p           , cp          = cp           , g              = gravity        , &
+                  p3d = pres_hyd_p(:,:,jb)     , psfc = psfc_p(:,jb)       , t3d = t_p(:,:,jb)            , &
+                  u3d = u_p(:,:,jb)            , v3d = v_p(:,:,jb)          , qv3d = qv_p(:,:,jb)           , &
+                  dz8w = dz_p(:,:,jb)           , cp          = cp           , g              = gravity        , &
                   rovcp        = rcp            , R           = R_d          , xlv            = xlv            , &
-                  chs          = chs_p          , chs2        = chs2_p       , cqs2           = cqs2_p         , &
-                  cpm          = cpm_p          , znt         = znt_p        , ust            = ust_p          , &
-                  pblh         = hpbl_p         , mavail      = mavail_p     , zol            = zol_p          , &
-                  mol          = mol_p          , regime      = regime_p     , psim           = psim_p         , &
-                  psih         = psih_p         , fm          = fm_p         , fh             = fh_p           , &
-                  xland        = xland_p        , hfx         = hfx_p        , qfx            = qfx_p          , &
-                  lh           = lh_p           , tsk         = tsk_p        , flhc           = flhc_p         , &
-                  flqc         = flqc_p         , qgh         = qgh_p        , qsfc           = qsfc_p         , &
-                  rmol         = rmol_p         , u10         = u10_p        , v10            = v10_p          , &
-                  th2          = th2m_p         , t2          = t2m_p        , q2             = q2_p           , &
-                  gz1oz0       = gz1oz0_p       , wspd        = wspd_p       , br             = br_p           , &
-                  isfflx       = isfflx         , dx          = dx_p         , svp1           = svp1           , &
+                  chs = chs_p(:,jb)          , chs2 = chs2_p(:,jb)       , cqs2 = cqs2_p(:,jb)         , &
+                  cpm = cpm_p(:,jb)          , znt = znt_p(:,jb)        , ust = ust_p(:,jb)          , &
+                  pblh = hpbl_p(:,jb)         , mavail = mavail_p(:,jb)     , zol = zol_p(:,jb)          , &
+                  mol = mol_p(:,jb)          , regime = regime_p(:,jb)     , psim = psim_p(:,jb)         , &
+                  psih = psih_p(:,jb)         , fm = fm_p(:,jb)         , fh = fh_p(:,jb)           , &
+                  xland = xland_p(:,jb)        , hfx = hfx_p(:,jb)        , qfx = qfx_p(:,jb)          , &
+                  lh = lh_p(:,jb)           , tsk = tsk_p(:,jb)        , flhc = flhc_p(:,jb)         , &
+                  flqc = flqc_p(:,jb)         , qgh = qgh_p(:,jb)        , qsfc = qsfc_p(:,jb)         , &
+                  rmol = rmol_p(:,jb)         , u10 = u10_p(:,jb)        , v10 = v10_p(:,jb)          , &
+                  th2 = th2m_p(:,jb)         , t2 = t2m_p(:,jb)        , q2 = q2_p(:,jb)           , &
+                  gz1oz0 = gz1oz0_p(:,jb)       , wspd = wspd_p(:,jb)       , br = br_p(:,jb)           , &
+                  isfflx       = isfflx         , dx = dx_p(:,jb)         , svp1           = svp1           , &
                   svp2         = svp2           , svp3        = svp3         , svpt0          = svpt0          , &
                   ep1          = ep_1           , ep2         = ep_2         , karman         = karman         , &
-                  p1000mb      = P0             , lakemask    = lakemask_p   , ustm           = ustm_p         , &
-                  ck           = ck_p           , cka         = cka_p        , cd             = cd_p           , &
-                  cda          = cda_p          , isftcflx    = isftcflx     , iz0tlnd        = iz0tlnd        , &
-                  shalwater_z0 = shalwater_flag , water_depth = waterdepth_p , scm_force_flux = scm_force_flux , &
+                  p1000mb      = P0             , lakemask = lakemask_p(:,jb)   , ustm = ustm_p(:,jb)         , &
+                  ck = ck_p(:,jb)           , cka = cka_p(:,jb)        , cd = cd_p(:,jb)           , &
+                  cda = cda_p(:,jb)          , isftcflx    = isftcflx     , iz0tlnd        = iz0tlnd        , &
+                  shalwater_z0 = shalwater_flag , water_depth = waterdepth_p(:,jb) , scm_force_flux = scm_force_flux , &
                   errmsg       = errmsg         , errflg      = errflg                                         , &
-                  ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde                        , &
-                  ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme                        , &
-                  its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte                          &
+                  ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde                        , &
+                  ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme                        , &
+                  its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte                          &
                         )
        enddo
 
        if(config_frac_seaice) then
           do jb = jts,jte
              call sfclayrev( &
-                     p3d          = pres_hyd_p     , psfc        = psfc_p       , t3d            = t_p            , &
-                     u3d          = u_p            , v3d         = v_p          , qv3d           = qv_p           , &
-                     dz8w         = dz_p           , cp          = cp           , g              = gravity        , &
+                     p3d = pres_hyd_p(:,:,jb)     , psfc = psfc_p(:,jb)       , t3d = t_p(:,:,jb)            , &
+                     u3d = u_p(:,:,jb)            , v3d = v_p(:,:,jb)          , qv3d = qv_p(:,:,jb)           , &
+                     dz8w = dz_p(:,:,jb)           , cp          = cp           , g              = gravity        , &
                      rovcp        = rcp            , R           = R_d          , xlv            = xlv            , &
-                     chs          = chs_sea        , chs2        = chs2_sea     , cqs2           = cqs2_sea       , &
-                     cpm          = cpm_sea        , znt         = znt_sea      , ust            = ust_sea        , &
-                     pblh         = hpbl_p         , mavail      = mavail_sea   , zol            = zol_sea        , &
-                     mol          = mol_sea        , regime      = regime_sea   , psim           = psim_sea       , &
-                     psih         = psih_sea       , fm          = fm_sea       , fh             = fh_sea         , &
-                     xland        = xland_sea      , hfx         = hfx_sea      , qfx            = qfx_sea        , &
-                     lh           = lh_sea         , tsk         = tsk_sea      , flhc           = flhc_sea       , &
-                     flqc         = flqc_sea       , qgh         = qgh_sea      , qsfc           = qsfc_sea       , &
-                     rmol         = rmol_sea       , u10         = u10_sea      , v10            = v10_sea        , &
-                     th2          = th2m_sea       , t2          = t2m_sea      , q2             = q2_sea         , &
-                     gz1oz0       = gz1oz0_sea     , wspd        = wspd_sea     , br             = br_sea         , &
-                     isfflx       = isfflx         , dx          = dx_p         , svp1           = svp1           , &
+                     chs = chs_sea(:,jb)        , chs2 = chs2_sea(:,jb)     , cqs2 = cqs2_sea(:,jb)       , &
+                     cpm = cpm_sea(:,jb)        , znt = znt_sea(:,jb)      , ust = ust_sea(:,jb)        , &
+                     pblh = hpbl_p(:,jb)         , mavail = mavail_sea(:,jb)   , zol = zol_sea(:,jb)        , &
+                     mol = mol_sea(:,jb)        , regime = regime_sea(:,jb)   , psim = psim_sea(:,jb)       , &
+                     psih = psih_sea(:,jb)       , fm = fm_sea(:,jb)       , fh = fh_sea(:,jb)         , &
+                     xland = xland_sea(:,jb)      , hfx = hfx_sea(:,jb)      , qfx = qfx_sea(:,jb)        , &
+                     lh = lh_sea(:,jb)         , tsk = tsk_sea(:,jb)      , flhc = flhc_sea(:,jb)       , &
+                     flqc = flqc_sea(:,jb)       , qgh = qgh_sea(:,jb)      , qsfc = qsfc_sea(:,jb)       , &
+                     rmol = rmol_sea(:,jb)       , u10 = u10_sea(:,jb)      , v10 = v10_sea(:,jb)        , &
+                     th2 = th2m_sea(:,jb)       , t2 = t2m_sea(:,jb)      , q2 = q2_sea(:,jb)         , &
+                     gz1oz0 = gz1oz0_sea(:,jb)     , wspd = wspd_sea(:,jb)     , br = br_sea(:,jb)         , &
+                     isfflx       = isfflx         , dx = dx_p(:,jb)         , svp1           = svp1           , &
                      svp2         = svp2           , svp3        = svp3         , svpt0          = svpt0          , &
                      ep1          = ep_1           , ep2         = ep_2         , karman         = karman         , &
-                     p1000mb      = P0             , lakemask    = lakemask_p   , ustm           = ustm_sea       , &
-                     ck           = ck_sea         , cka         = cka_sea      , cd             = cd_sea         , &
-                     cda          = cda_sea        , isftcflx    = isftcflx     , iz0tlnd        = iz0tlnd        , &
-                     shalwater_z0 = shalwater_flag , water_depth = waterdepth_p , scm_force_flux = scm_force_flux , &
+                     p1000mb      = P0             , lakemask = lakemask_p(:,jb)   , ustm = ustm_sea(:,jb)       , &
+                     ck = ck_sea(:,jb)         , cka = cka_sea(:,jb)      , cd = cd_sea(:,jb)         , &
+                     cda = cda_sea(:,jb)        , isftcflx    = isftcflx     , iz0tlnd        = iz0tlnd        , &
+                     shalwater_z0 = shalwater_flag , water_depth = waterdepth_p(:,jb) , scm_force_flux = scm_force_flux , &
                      errmsg       = errmsg         , errflg      = errflg                                         , &
-                     ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde                        , &
-                     ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme                        , &
-                     its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte                          &
+                     ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde                        , &
+                     ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme                        , &
+                     its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte                          &
                            )
           enddo
        endif
@@ -1038,66 +1038,66 @@
        call mpas_timer_start('sf_mynn')
        do jb = jts,jte
           call sfclay_mynn( &
-                      p3d      = pres_hyd_p , pi3d      = pi_p     , psfcpa   = psfc_p      , &
-                      th3d     = th_p       , t3d       = t_p      , u3d      = u_p         , &
-                      v3d      = v_p        , qv3d      = qv_p     , qc3d     = qc_p        , &
-                      rho3d    = rho_p      , dz8w      = dz_p     , cp       = cp          , &
+                      p3d = pres_hyd_p(:,:,jb) , pi3d = pi_p(:,:,jb)     , psfcpa = psfc_p(:,jb)      , &
+                      th3d = th_p(:,:,jb)       , t3d = t_p(:,:,jb)      , u3d = u_p(:,:,jb)         , &
+                      v3d = v_p(:,:,jb)        , qv3d = qv_p(:,:,jb)     , qc3d = qc_p(:,:,jb)        , &
+                      rho3d = rho_p(:,:,jb)      , dz8w = dz_p(:,:,jb)     , cp       = cp          , &
                       g        = gravity    , rovcp     = rcp      , R        = R_d         , &
-                      xlv      = xlv        , chs       = chs_p    , chs2     = chs2_p      , &
-                      cqs2     = cqs2_p     , cpm       = cpm_p    , znt      = znt_p       , &
-                      ust      = ust_p      , pblh      = hpbl_p   , mavail   = mavail_p    , &
-                      zol      = zol_p      , mol       = mol_p    , regime   = regime_p    , &
-                      psim     = psim_p     , psih      = psih_p   , xland    = xland_p     , &
-                      hfx      = hfx_p      , qfx       = qfx_p    , lh       = lh_p        , &
-                      tsk      = tsk_p      , flhc      = flhc_p   , flqc     = flqc_p      , &
-                      qgh      = qgh_p      , qsfc      = qsfc_p   , rmol     = rmol_p      , &
-                      u10      = u10_p      , v10       = v10_p    , th2      = th2m_p      , &
-                      t2       = t2m_p      , q2        = q2_p     , snowh    = snowh_p     , &
-                      gz1oz0   = gz1oz0_p   , wspd      = wspd_p   , br       = br_p        , &
-                      isfflx   = isfflx     , dx        = dx_p     , svp1     = svp1        , &
+                      xlv      = xlv        , chs = chs_p(:,jb)    , chs2 = chs2_p(:,jb)      , &
+                      cqs2 = cqs2_p(:,jb)     , cpm = cpm_p(:,jb)    , znt = znt_p(:,jb)       , &
+                      ust = ust_p(:,jb)      , pblh = hpbl_p(:,jb)   , mavail = mavail_p(:,jb)    , &
+                      zol = zol_p(:,jb)      , mol = mol_p(:,jb)    , regime = regime_p(:,jb)    , &
+                      psim = psim_p(:,jb)     , psih = psih_p(:,jb)   , xland = xland_p(:,jb)     , &
+                      hfx = hfx_p(:,jb)      , qfx = qfx_p(:,jb)    , lh = lh_p(:,jb)        , &
+                      tsk = tsk_p(:,jb)      , flhc = flhc_p(:,jb)   , flqc = flqc_p(:,jb)      , &
+                      qgh = qgh_p(:,jb)      , qsfc = qsfc_p(:,jb)   , rmol = rmol_p(:,jb)      , &
+                      u10 = u10_p(:,jb)      , v10 = v10_p(:,jb)    , th2 = th2m_p(:,jb)      , &
+                      t2 = t2m_p(:,jb)      , q2 = q2_p(:,jb)     , snowh = snowh_p(:,jb)     , &
+                      gz1oz0 = gz1oz0_p(:,jb)   , wspd = wspd_p(:,jb)   , br = br_p(:,jb)        , &
+                      isfflx   = isfflx     , dx = dx_p(:,jb)     , svp1     = svp1        , &
                       svp2     = svp2       , svp3      = svp3     , svpt0    = svpt0       , &
                       ep1      = ep_1       , ep2       = ep_2     , karman   = karman      , &
-                      ustm     = ustm_p     , ck        = ck_p     , cka      = cka_p       , &
-                      cd       = cd_p       , cda       = cda_p    , ch       = ch_p        , &
-                      qcg      = qcg_p      , spp_pbl   = spp_pbl  , isftcflx = isftcflx    , &
+                      ustm = ustm_p(:,jb)     , ck = ck_p(:,jb)     , cka = cka_p(:,jb)       , &
+                      cd = cd_p(:,jb)       , cda = cda_p(:,jb)    , ch = ch_p(:,jb)        , &
+                      qcg = qcg_p(:,jb)      , spp_pbl   = spp_pbl  , isftcflx = isftcflx    , &
                       iz0tlnd  = iz0tlnd    , itimestep = initflag                          , &
                       errmsg   = errmsg     , errflg    = errflg                            , &
-                      ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde , &
-                      ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme , &
-                      its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte   &
+                      ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde , &
+                      ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme , &
+                      its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte   &
                           )
        enddo
 
        if(config_frac_seaice) then
           do jb = jts,jte
              call sfclay_mynn( &
-                         p3d      = pres_hyd_p , pi3d      = pi_p     , psfcpa   = psfc_p      , &
-                         th3d     = th_p       , t3d       = t_p      , u3d      = u_p         , &
-                         v3d      = v_p        , qv3d      = qv_p     , qc3d     = qc_p        , &
-                         rho3d    = rho_p      , dz8w      = dz_p     , cp       = cp          , &
+                         p3d = pres_hyd_p(:,:,jb) , pi3d = pi_p(:,:,jb)     , psfcpa = psfc_p(:,jb)      , &
+                         th3d = th_p(:,:,jb)       , t3d = t_p(:,:,jb)      , u3d = u_p(:,:,jb)         , &
+                         v3d = v_p(:,:,jb)        , qv3d = qv_p(:,:,jb)     , qc3d = qc_p(:,:,jb)        , &
+                         rho3d = rho_p(:,:,jb)      , dz8w = dz_p(:,:,jb)     , cp       = cp          , &
                          g        = gravity    , rovcp     = rcp      , R        = R_d         , &
-                         xlv      = xlv        , chs       = chs_sea  , chs2     = chs2_sea    , &
-                         cqs2     = cqs2_sea   , cpm       = cpm_sea  , znt      = znt_sea     , &
-                         ust      = ust_sea    , pblh      = hpbl_p   , mavail   = mavail_sea  , &
-                         zol      = zol_sea    , mol       = mol_sea  , regime   = regime_sea  , &
-                         psim     = psim_sea   , psih      = psih_sea , xland    = xland_sea   , &
-                         hfx      = hfx_sea    , qfx       = qfx_sea  , lh       = lh_sea      , &
-                         tsk      = tsk_sea    , flhc      = flhc_sea , flqc     = flqc_sea    , &
-                         qgh      = qgh_sea    , qsfc      = qsfc_sea , rmol     = rmol_sea    , &
-                         u10      = u10_sea    , v10       = v10_sea  , th2      = th2m_sea    , &
-                         t2       = t2m_sea    , q2        = q2_sea   , snowh    = snowh_p     , &
-                         gz1oz0   = gz1oz0_sea , wspd      = wspd_sea , br       = br_sea      , &
-                         isfflx   = isfflx     , dx        = dx_p     , svp1     = svp1        , &
+                         xlv      = xlv        , chs = chs_sea(:,jb)  , chs2 = chs2_sea(:,jb)    , &
+                         cqs2 = cqs2_sea(:,jb)   , cpm = cpm_sea(:,jb)  , znt = znt_sea(:,jb)     , &
+                         ust = ust_sea(:,jb)    , pblh = hpbl_p(:,jb)   , mavail = mavail_sea(:,jb)  , &
+                         zol = zol_sea(:,jb)    , mol = mol_sea(:,jb)  , regime = regime_sea(:,jb)  , &
+                         psim = psim_sea(:,jb)   , psih = psih_sea(:,jb) , xland = xland_sea(:,jb)   , &
+                         hfx = hfx_sea(:,jb)    , qfx = qfx_sea(:,jb)  , lh = lh_sea(:,jb)      , &
+                         tsk = tsk_sea(:,jb)    , flhc = flhc_sea(:,jb) , flqc = flqc_sea(:,jb)    , &
+                         qgh = qgh_sea(:,jb)    , qsfc = qsfc_sea(:,jb) , rmol = rmol_sea(:,jb)    , &
+                         u10 = u10_sea(:,jb)    , v10 = v10_sea(:,jb)  , th2 = th2m_sea(:,jb)    , &
+                         t2 = t2m_sea(:,jb)    , q2 = q2_sea(:,jb)   , snowh = snowh_p(:,jb)     , &
+                         gz1oz0 = gz1oz0_sea(:,jb) , wspd = wspd_sea(:,jb) , br = br_sea(:,jb)      , &
+                         isfflx   = isfflx     , dx = dx_p(:,jb)     , svp1     = svp1        , &
                          svp2     = svp2       , svp3      = svp3     , svpt0    = svpt0       , &
                          ep1      = ep_1       , ep2       = ep_2     , karman   = karman      , &
-                         ustm     = ustm_sea   , ck        = ck_sea   , cka      = cka_sea     , &
-                         cd       = cd_sea     , cda       = cda_sea  , ch       = ch_sea      , &
-                         qcg      = qcg_p      , spp_pbl   = spp_pbl  , isftcflx = isftcflx    , &
+                         ustm = ustm_sea(:,jb)   , ck = ck_sea(:,jb)   , cka = cka_sea(:,jb)     , &
+                         cd = cd_sea(:,jb)     , cda = cda_sea(:,jb)  , ch = ch_sea(:,jb)      , &
+                         qcg = qcg_p(:,jb)      , spp_pbl   = spp_pbl  , isftcflx = isftcflx    , &
                          iz0tlnd  = iz0tlnd    , itimestep = initflag                          , &
                          errmsg   = errmsg     , errflg    = errflg                            , &
-                         ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde , &
-                         ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme , &
-                         its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte   &
+                         ids = ids , ide = ide , jds = 1 , jde = 2 , kds = kds , kde = kde , &
+                         ims = ims , ime = ime , jms = 1 , jme = 1 , kms = kms , kme = kme , &
+                         its = its , ite = ite_blk(jb), jts = 1  , jte = 1  , kts = kts , kte = kte   &
                              )
           enddo
        endif
