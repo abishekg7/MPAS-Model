@@ -295,7 +295,7 @@
 
 !=================================================================================================================
  subroutine radiation_lw_from_MPAS(xtime_s,configs,mesh,state,time_lev,diag_physics,atm_input, &
-                                   sfc_input,its,ite)
+                                   sfc_input,jts,jte)
 !=================================================================================================================
 
 !input arguments:
@@ -305,7 +305,8 @@
  type(mpas_pool_type),intent(in):: atm_input
  type(mpas_pool_type),intent(in):: sfc_input
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
  integer,intent(in):: time_lev
 
 
@@ -362,18 +363,20 @@
  call mpas_pool_get_array(diag_physics,'m_ps'      ,m_ps      )
 
  do j = jts,jte
- do i = its,ite
-    sfc_emiss_p(i,j) = sfc_emiss(i)
-    tsk_p(i,j)       = skintemp(i)
-    snow_p(i,j)      = snow(i)
-    xice_p(i,j)      = xice(i)
-    xland_p(i,j)     = xland(i)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    sfc_emiss_p(i,j) = sfc_emiss(iCell)
+    tsk_p(i,j)       = skintemp(iCell)
+    snow_p(i,j)      = snow(iCell)
+    xice_p(i,j)      = xice(iCell)
+    xland_p(i,j)     = xland(iCell)
  enddo
  enddo
  do j = jts,jte
  do k = kts,kte
- do i = its,ite
-    cldfrac_p(i,k,j) = cldfrac(k,i)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    cldfrac_p(i,k,j) = cldfrac(k,iCell)
  enddo
  enddo
  enddo
@@ -381,7 +384,8 @@
 !initialization:
  do j = jts,jte
  do k = kts,kte
- do i = its,ite
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
     f_ice(i,k,j)  = 0.0_RKIND
     f_rain(i,k,j) = 0.0_RKIND
  enddo
@@ -389,7 +393,8 @@
  enddo
 
  do j = jts,jte
- do i = its,ite
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
     glw_p(i,j)      = 0.0_RKIND
     lwcf_p(i,j)     = 0.0_RKIND
     lwdnb_p(i,j)    = 0.0_RKIND
@@ -404,7 +409,8 @@
  enddo
  
  do k = kts,kte
- do i = its,ite
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
     rthratenlw_p(i,k,j) = 0.0_RKIND
  enddo
  enddo
@@ -421,10 +427,11 @@
 
                 do j = jts,jte
                 do k = kts,kte
-                do i = its,ite
-                   recloud_p(i,k,j) = re_cloud(k,i)
-                   reice_p(i,k,j)   = re_ice(k,i)
-                   resnow_p(i,k,j)  = re_snow(k,i)
+                do i = its,ite_blk(j)
+                   iCell = i + (j-1)*ime
+                   recloud_p(i,k,j) = re_cloud(k,iCell)
+                   reice_p(i,k,j)   = re_ice(k,iCell)
+                   resnow_p(i,k,j)  = re_snow(k,iCell)
                 enddo
                 enddo
                 enddo
@@ -435,7 +442,8 @@
                 !has_reqs = 0
                 do j = jts,jte
                 do k = kts,kte
-                do i = its,ite
+                do i = its,ite_blk(j)
+                   iCell = i + (j-1)*ime
                    recloud_p(i,k,j) = 0._RKIND
                    reice_p(i,k,j)   = 0._RKIND
                    resnow_p(i,k,j)  = 0._RKIND
@@ -445,7 +453,8 @@
              endif
              do j = jts,jte
              do k = kts,kte
-             do i = its,ite
+             do i = its,ite_blk(j)
+                iCell = i + (j-1)*ime
                 rrecloud_p(i,k,j) = 0._RKIND
                 rreice_p(i,k,j)   = 0._RKIND
                 rresnow_p(i,k,j)  = 0._RKIND
@@ -458,7 +467,8 @@
 
        do j = jts,jte
        do k = kts,kte+2
-       do i = its,ite
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
           lwdnflx_p(i,k,j)  = 0.0_RKIND
           lwdnflxc_p(i,k,j) = 0.0_RKIND
           lwupflx_p(i,k,j)  = 0.0_RKIND
@@ -474,27 +484,31 @@
           enddo
           do j = jts,jte
           do k = 1, num_oznLevels
-             do i = its,ite
-                o3clim_p(i,k,j) = o3clim(k,i)
+             do i = its,ite_blk(j)
+                iCell = i + (j-1)*ime
+                o3clim_p(i,k,j) = o3clim(k,iCell)
              enddo
           enddo
           enddo
 
+          !the ozone climatology is interpolated one block at a time. the leading dimension of p2d, o32d and of
+          !the block o3clim_p(:,:,j) is the block size ims:ime, of which the columns its:ite_blk(j) are valid:
           nlevs = kte-kts+1
-          ncols = ite-its+1
-          if(.not.allocated(p2d) ) allocate(p2d(its:ite,kts:kte) )
-          if(.not.allocated(o32d)) allocate(o32d(its:ite,kts:kte))
+          if(.not.allocated(p2d) ) allocate(p2d(ims:ime,kts:kte) )
+          if(.not.allocated(o32d)) allocate(o32d(ims:ime,kts:kte))
           do j = jts,jte
-             do i = its,ite
+             ncols = ite_blk(j)-its+1
+             do i = its,ite_blk(j)
              do k = kts,kte
                 o32d(i,k) = 0._RKIND
                 p2d(i,k)  = pres_hyd_p(i,k,j) / 100._RKIND
              enddo
              enddo
-             call vinterp_ozn(1,ncols,ncols,nlevs,p2d,pin_p,num_oznlevels,o3clim_p(1,1,j),o32d)
-             do i = its,ite
+             call vinterp_ozn(1,ncols,ime-ims+1,nlevs,p2d(its,kts),pin_p,num_oznlevels,o3clim_p(its,1,j),o32d(its,kts))
+             do i = its,ite_blk(j)
+                iCell = i + (j-1)*ime
              do k = kts,kte
-                o3vmr(k,i) = o32d(i,k)
+                o3vmr(k,iCell) = o32d(i,k)
              enddo
              enddo
           enddo
@@ -506,7 +520,8 @@
           enddo
           do j = jts,jte
           do k = 1, num_oznLevels
-             do i = its,ite
+             do i = its,ite_blk(j)
+                iCell = i + (j-1)*ime
                 o3clim_p(i,k,j) = 0.0_RKIND
              enddo
           enddo
@@ -515,10 +530,11 @@
 
     case("cam_lw")
        do j = jts,jte
-       do i = its,ite
-          xlat_p(i,j) = latCell(i) / degrad
-          xlon_p(i,j) = lonCell(i) / degrad
-          sfc_albedo_p(i,j) = sfc_albedo(i)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          xlat_p(i,j) = latCell(iCell) / degrad
+          xlon_p(i,j) = lonCell(iCell) / degrad
+          sfc_albedo_p(i,j) = sfc_albedo(iCell)
 
           coszr_p(i,j)      = 0.0_RKIND
           gsw_p(i,j)        = 0.0_RKIND
@@ -533,7 +549,8 @@
           swuptc_p(i,j)     = 0.0_RKIND
        enddo
        do k = kts,kte
-       do i = its,ite
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
           rthratensw_p(i,k,j) = 0.0_RKIND
           cemiss_p(i,k,j)     = 0.0_RKIND
           taucldc_p(i,k,j)    = 0.0_RKIND
@@ -550,20 +567,23 @@
           do j = jts,jte
           do n = 1,cam_abs_dim1
           do k = kts,kte
-          do i = its,ite
+          do i = its,ite_blk(j)
+             iCell = i + (j-1)*ime
              absnxt_p(i,k,n,j) = 0.0_RKIND
           enddo
           enddo
           enddo
           do n = 1,cam_abs_dim2
           do k = kts,kte+1
-          do i = its,ite
+          do i = its,ite_blk(j)
+             iCell = i + (j-1)*ime
               abstot_p(i,k,n,j) = 0.0_RKIND
           enddo
           enddo
           enddo
           do k = kts,kte+1
-          do i = its,ite
+          do i = its,ite_blk(j)
+             iCell = i + (j-1)*ime
              emstot_p(i,k,j) = 0.0_RKIND
           enddo
           enddo
@@ -577,8 +597,9 @@
        do n = 1, num_months
           do j = jts,jte
           do k = 1, num_oznlevels
-          do i = its,ite
-             ozmixm_p(i,k,j,n) = ozmixm(n,k,i)
+          do i = its,ite_blk(j)
+             iCell = i + (j-1)*ime
+             ozmixm_p(i,k,j,n) = ozmixm(n,k,iCell)
           enddo
           enddo
           enddo
@@ -587,18 +608,20 @@
        do k = 1, num_aerlevels
           m_hybi_p(k) = m_hybi(k,1)
        enddo
-       do i = its,ite
        do j = jts,jte
-          m_psp_p(i,j) = m_ps(i)
-          m_psn_p(i,j) = m_ps(i)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          m_psp_p(i,j) = m_ps(iCell)
+          m_psn_p(i,j) = m_ps(iCell)
        enddo
        enddo
        do n = 1,num_aerosols
        do j = jts,jte
        do k = 1, num_aerlevels
-       do i = its,ite
-          aerosolcp_p(i,k,j,n) = aerosols(n,k,i)
-          aerosolcn_p(i,k,j,n) = aerosols(n,k,i)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          aerosolcp_p(i,k,j,n) = aerosols(n,k,iCell)
+          aerosolcn_p(i,k,j,n) = aerosols(n,k,iCell)
        enddo
        enddo
        enddo
@@ -610,7 +633,7 @@
  end subroutine radiation_lw_from_MPAS
 
 !=================================================================================================================
- subroutine radiation_lw_to_MPAS(configs,diag_physics,tend_physics,its,ite)
+ subroutine radiation_lw_to_MPAS(configs,diag_physics,tend_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
@@ -620,7 +643,8 @@
  type(mpas_pool_type),intent(inout):: diag_physics
  type(mpas_pool_type),intent(inout):: tend_physics
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !local pointers:
  logical,pointer:: config_microp_re
@@ -658,23 +682,25 @@
  call mpas_pool_get_array(tend_physics,'rthratenlw',rthratenlw)
 
  do j = jts,jte
- do i = its,ite
-    glw(i)    = glw_p(i,j)
-    lwcf(i)   = lwcf_p(i,j)
-    lwdnb(i)  = lwdnb_p(i,j)
-    lwdnbc(i) = lwdnbc_p(i,j)
-    lwdnt(i)  = lwdnt_p(i,j)
-    lwdntc(i) = lwdntc_p(i,j)
-    lwupb(i)  = lwupb_p(i,j)
-    lwupbc(i) = lwupbc_p(i,j)
-    lwupt(i)  = lwupt_p(i,j)
-    lwuptc(i) = lwuptc_p(i,j)
-    olrtoa(i) = olrtoa_p(i,j)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    glw(iCell)    = glw_p(i,j)
+    lwcf(iCell)   = lwcf_p(i,j)
+    lwdnb(iCell)  = lwdnb_p(i,j)
+    lwdnbc(iCell) = lwdnbc_p(i,j)
+    lwdnt(iCell)  = lwdnt_p(i,j)
+    lwdntc(iCell) = lwdntc_p(i,j)
+    lwupb(iCell)  = lwupb_p(i,j)
+    lwupbc(iCell) = lwupbc_p(i,j)
+    lwupt(iCell)  = lwupt_p(i,j)
+    lwuptc(iCell) = lwuptc_p(i,j)
+    olrtoa(iCell) = olrtoa_p(i,j)
  enddo
 
  do k = kts,kte
- do i = its,ite
-    rthratenlw(k,i) = rthratenlw_p(i,k,j)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    rthratenlw(k,iCell) = rthratenlw_p(i,k,j)
  enddo
  enddo
  enddo
@@ -691,20 +717,22 @@
              if(config_microp_re) then
                 do j = jts,jte
                 do k = kts,kte
-                do i = its,ite
-                   rre_cloud(k,i) = rrecloud_p(i,k,j)
-                   rre_ice(k,i)   = rreice_p(i,k,j)
-                   rre_snow(k,i)  = rresnow_p(i,k,j)
+                do i = its,ite_blk(j)
+                   iCell = i + (j-1)*ime
+                   rre_cloud(k,iCell) = rrecloud_p(i,k,j)
+                   rre_ice(k,iCell)   = rreice_p(i,k,j)
+                   rre_snow(k,iCell)  = rresnow_p(i,k,j)
                 enddo
                 enddo
                 enddo
              else
                 do j = jts,jte
                 do k = kts,kte
-                do i = its,ite
-                   rre_cloud(k,i) = 0._RKIND
-                   rre_ice(k,i)   = 0._RKIND
-                   rre_snow(k,i)  = 0._RKIND
+                do i = its,ite_blk(j)
+                   iCell = i + (j-1)*ime
+                   rre_cloud(k,iCell) = 0._RKIND
+                   rre_ice(k,iCell)   = 0._RKIND
+                   rre_snow(k,iCell)  = 0._RKIND
                 enddo
                 enddo
                 enddo
@@ -718,13 +746,14 @@
  end subroutine radiation_lw_to_MPAS
 
 !=================================================================================================================
- subroutine radiation_camlw_to_MPAS(diag_physics,its,ite)
+ subroutine radiation_camlw_to_MPAS(diag_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
  type(mpas_pool_type),intent(inout):: diag_physics
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !local variables:
  integer:: i,j,k,n
@@ -743,21 +772,24 @@
  do j = jts,jte
  do n = 1,cam_abs_dim1
  do k = kts,kte
- do i = its,ite
-    absnxt(k,n,i) = absnxt_p(i,k,n,j)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    absnxt(k,n,iCell) = absnxt_p(i,k,n,j)
  enddo
  enddo
  enddo
  do n = 1,cam_abs_dim2
  do k = kts,kte+1
- do i = its,ite
-    abstot(k,n,i) = abstot_p(i,k,n,j)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    abstot(k,n,iCell) = abstot_p(i,k,n,j)
  enddo
  enddo
  enddo
  do k = kts,kte+1
- do i = its,ite
-    emstot(k,i) = emstot_p(i,k,j)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    emstot(k,iCell) = emstot_p(i,k,j)
  enddo
  enddo
  enddo
@@ -802,13 +834,15 @@
 
 !=================================================================================================================
  subroutine driver_radiation_lw(xtime_s,configs,mesh,state,time_lev,diag_physics,atm_input, &
-                                sfc_input,tend_physics,its,ite)
+                                sfc_input,tend_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
  type(mpas_pool_type),intent(in):: mesh
  type(mpas_pool_type),intent(in):: configs
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
+ integer:: jb      !block of the physics grid passed to the parameterization.
 
  integer,intent(in):: time_lev
  real(kind=RKIND),intent(in):: xtime_s
@@ -839,7 +873,7 @@
  call mpas_pool_get_config(configs,'config_radt_cld_dcorrlen',radt_cld_dcorrlen   )
 
 !copy MPAS arrays to local arrays:
- call radiation_lw_from_MPAS(xtime_s,configs,mesh,state,time_lev,diag_physics,atm_input,sfc_input,its,ite)
+ call radiation_lw_from_MPAS(xtime_s,configs,mesh,state,time_lev,diag_physics,atm_input,sfc_input,jts,jte)
 
 !call to longwave radiation scheme:
  radiation_lw_select: select case (trim(radt_lw_scheme))
@@ -862,27 +896,29 @@
        endif
 
        call mpas_timer_start('rrtmg_lwrad')
-       call rrtmg_lwrad( &
-            p3d      = pres_hyd_p  , p8w        = pres2_hyd_p   , pi3d      = pi_p       , &
-            t3d      = t_p         , t8w        = t2_p          , dz8w      = dz_p       , &
-            qv3d     = qvrad_p     , qc3d       = qcrad_p       , qi3d      = qirad_p    , &
-            qs3d     = qsrad_p     , cldfra3d   = cldfrac_p     , tsk       = tsk_p      , &
-            emiss    = sfc_emiss_p , xland      = xland_p       , xice      = xice_p     , &
-            snow     = snow_p      , xlat       = xlat_p        , julday    = julday     , &
-            icloud   = icloud      , cldovrlp   = cldovrlp      , idcor     = idcor      , &
-            o3input  = o3input     , noznlevels = num_oznlevels , pin       = pin_p      , &
-            o3clim   = o3clim_p    , glw        = glw_p         , olr       = olrtoa_p   , &
-            lwcf     = lwcf_p      , rthratenlw = rthratenlw_p  , has_reqc  = has_reqc   , &
-            has_reqi = has_reqi    , has_reqs   = has_reqs      , re_cloud  = recloud_p  , &
-            re_ice   = reice_p     , re_snow    = resnow_p      , rre_cloud = rrecloud_p , &
-            rre_ice  = rreice_p    , rre_snow   = rresnow_p     , lwupt     = lwupt_p    , &
-            lwuptc   = lwuptc_p    , lwdnt      = lwdnt_p       , lwdntc    = lwdntc_p   , &
-            lwupb    = lwupb_p     , lwupbc     = lwupbc_p      , lwdnb     = lwdnb_p    , &
-            lwdnbc   = lwdnbc_p    ,                                                       &
-            ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,        &
-            ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,        &
-            its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte          &
-                       )
+       do jb = jts,jte
+          call rrtmg_lwrad( &
+               p3d      = pres_hyd_p  , p8w        = pres2_hyd_p   , pi3d      = pi_p       , &
+               t3d      = t_p         , t8w        = t2_p          , dz8w      = dz_p       , &
+               qv3d     = qvrad_p     , qc3d       = qcrad_p       , qi3d      = qirad_p    , &
+               qs3d     = qsrad_p     , cldfra3d   = cldfrac_p     , tsk       = tsk_p      , &
+               emiss    = sfc_emiss_p , xland      = xland_p       , xice      = xice_p     , &
+               snow     = snow_p      , xlat       = xlat_p        , julday    = julday     , &
+               icloud   = icloud      , cldovrlp   = cldovrlp      , idcor     = idcor      , &
+               o3input  = o3input     , noznlevels = num_oznlevels , pin       = pin_p      , &
+               o3clim   = o3clim_p    , glw        = glw_p         , olr       = olrtoa_p   , &
+               lwcf     = lwcf_p      , rthratenlw = rthratenlw_p  , has_reqc  = has_reqc   , &
+               has_reqi = has_reqi    , has_reqs   = has_reqs      , re_cloud  = recloud_p  , &
+               re_ice   = reice_p     , re_snow    = resnow_p      , rre_cloud = rrecloud_p , &
+               rre_ice  = rreice_p    , rre_snow   = rresnow_p     , lwupt     = lwupt_p    , &
+               lwuptc   = lwuptc_p    , lwdnt      = lwdnt_p       , lwdntc    = lwdntc_p   , &
+               lwupb    = lwupb_p     , lwupbc     = lwupbc_p      , lwdnb     = lwdnb_p    , &
+               lwdnbc   = lwdnbc_p    ,                                                       &
+               ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,        &
+               ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,        &
+               its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte          &
+                          )
+       enddo
        call mpas_timer_stop('rrtmg_lwrad')
 
     case ("cam_lw")
@@ -900,60 +936,62 @@
 
 !      call mpas_log_write('--- enter subroutine camrad_lw: doabsems=$l',logicArgs=(/doabsems/))
        call mpas_timer_start('CAMRAD_lw')
-       call camrad( dolw = .true. , dosw = .false. ,                                         &
-                p_phy         = pres_hyd_p    , p8w           = pres2_hyd_p   ,              &
-                pi_phy        = pi_p          , t_phy         = t_p           ,              &
-                z             = zmid_p        , dz8w          = dz_p          ,              &            
-                rthratenlw    = rthratenlw_p  , rthratensw    = rthratensw_p  ,              &
-                swupt         = swupt_p       , swuptc        = swuptc_p      ,              &
-                swdnt         = swdnt_p       , swdntc        = swdntc_p      ,              &
-                lwupt         = lwupt_p       , lwuptc        = lwuptc_p      ,              &
-                lwdnt         = lwdnt_p       , lwdntc        = lwdntc_p      ,              &
-                swupb         = swupb_p       , swupbc        = swupbc_p      ,              &
-                swdnb         = swdnb_p       , swdnbc        = swdnbc_p      ,              &
-                lwupb         = lwupb_p       , lwupbc        = lwupbc_p      ,              &
-                lwdnb         = lwdnb_p       , lwdnbc        = lwdnbc_p      ,              &
-                swcf          = swcf_p        , lwcf          = lwcf_p        ,              &
-                gsw           = gsw_p         , glw           = glw_p         ,              &
-                olr           = olrtoa_p      , cemiss        = cemiss_p      ,              &
-                taucldc       = taucldc_p     , taucldi       = taucldi_p     ,              & 
-                coszr         = coszr_p       , albedo        = sfc_albedo_p  ,              & 
-                emiss         = sfc_emiss_p   , tsk           = tsk_p         ,              & 
-                xlat          = xlat_p        , xlong         = xlon_p        ,              &
-                rho_phy       = rho_p         , qv3d          = qv_p          ,              & 
-                qc3d          = qc_p          , qr3d          = qr_p          ,              &
-                qi3d          = qi_p          , qs3d          = qs_p          ,              &
-                qg3d          = qg_p          , f_qc          = f_qc          ,              &
-                f_qr          = f_qr          , f_qi          = f_qi          ,              &
-                f_qs          = f_qs          , f_ice_phy     = f_ice         ,              &
-                f_rain_phy    = f_rain        , cldfra        = cldfrac_p     ,              &
-                xland         = xland_p       , xice          = xice_p        ,              &
-                num_months    = num_months    , levsiz        = num_oznlevels ,              & 
-                pin0          = pin_p         , ozmixm        = ozmixm_p      ,              &
-                paerlev       = num_aerlevels , naer_c        = num_aerosols  ,              &
-                m_psp         = m_psp_p       , m_psn         = m_psn_p       ,              &
-                aerosolcp     = aerosolcp_p   , aerosolcn     = aerosolcn_p   ,              &
-                m_hybi0       = m_hybi_p      , snow          = snow_p        ,              &
-                cam_abs_dim1  = cam_abs_dim1  , cam_abs_dim2  = cam_abs_dim2  ,              &
-                gmt           = gmt           , yr            = year          ,              &
-                julday        = julday        , julian        = curr_julday   ,              &
-                dt            = dt_dyn        , xtime         = xtime_m       ,              &
-                declin        = declin        , solcon        = solcon        ,              &
-                radt          = radt          , degrad        = degrad        ,              &
-                n_cldadv      = 3             , abstot_3d     = abstot_p      ,              &
-                absnxt_3d     = absnxt_p      , emstot_3d     = emstot_p      ,              &
-                doabsems      = doabsems      ,                                              &
-                ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,      &
-                ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,      &
-                its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte        &
-                  )
+       do jb = jts,jte
+          call camrad( dolw = .true. , dosw = .false. ,                                         &
+                   p_phy         = pres_hyd_p    , p8w           = pres2_hyd_p   ,              &
+                   pi_phy        = pi_p          , t_phy         = t_p           ,              &
+                   z             = zmid_p        , dz8w          = dz_p          ,              &            
+                   rthratenlw    = rthratenlw_p  , rthratensw    = rthratensw_p  ,              &
+                   swupt         = swupt_p       , swuptc        = swuptc_p      ,              &
+                   swdnt         = swdnt_p       , swdntc        = swdntc_p      ,              &
+                   lwupt         = lwupt_p       , lwuptc        = lwuptc_p      ,              &
+                   lwdnt         = lwdnt_p       , lwdntc        = lwdntc_p      ,              &
+                   swupb         = swupb_p       , swupbc        = swupbc_p      ,              &
+                   swdnb         = swdnb_p       , swdnbc        = swdnbc_p      ,              &
+                   lwupb         = lwupb_p       , lwupbc        = lwupbc_p      ,              &
+                   lwdnb         = lwdnb_p       , lwdnbc        = lwdnbc_p      ,              &
+                   swcf          = swcf_p        , lwcf          = lwcf_p        ,              &
+                   gsw           = gsw_p         , glw           = glw_p         ,              &
+                   olr           = olrtoa_p      , cemiss        = cemiss_p      ,              &
+                   taucldc       = taucldc_p     , taucldi       = taucldi_p     ,              & 
+                   coszr         = coszr_p       , albedo        = sfc_albedo_p  ,              & 
+                   emiss         = sfc_emiss_p   , tsk           = tsk_p         ,              & 
+                   xlat          = xlat_p        , xlong         = xlon_p        ,              &
+                   rho_phy       = rho_p         , qv3d          = qv_p          ,              & 
+                   qc3d          = qc_p          , qr3d          = qr_p          ,              &
+                   qi3d          = qi_p          , qs3d          = qs_p          ,              &
+                   qg3d          = qg_p          , f_qc          = f_qc          ,              &
+                   f_qr          = f_qr          , f_qi          = f_qi          ,              &
+                   f_qs          = f_qs          , f_ice_phy     = f_ice         ,              &
+                   f_rain_phy    = f_rain        , cldfra        = cldfrac_p     ,              &
+                   xland         = xland_p       , xice          = xice_p        ,              &
+                   num_months    = num_months    , levsiz        = num_oznlevels ,              & 
+                   pin0          = pin_p         , ozmixm        = ozmixm_p      ,              &
+                   paerlev       = num_aerlevels , naer_c        = num_aerosols  ,              &
+                   m_psp         = m_psp_p       , m_psn         = m_psn_p       ,              &
+                   aerosolcp     = aerosolcp_p   , aerosolcn     = aerosolcn_p   ,              &
+                   m_hybi0       = m_hybi_p      , snow          = snow_p        ,              &
+                   cam_abs_dim1  = cam_abs_dim1  , cam_abs_dim2  = cam_abs_dim2  ,              &
+                   gmt           = gmt           , yr            = year          ,              &
+                   julday        = julday        , julian        = curr_julday   ,              &
+                   dt            = dt_dyn        , xtime         = xtime_m       ,              &
+                   declin        = declin        , solcon        = solcon        ,              &
+                   radt          = radt          , degrad        = degrad        ,              &
+                   n_cldadv      = 3             , abstot_3d     = abstot_p      ,              &
+                   absnxt_3d     = absnxt_p      , emstot_3d     = emstot_p      ,              &
+                   doabsems      = doabsems      ,                                              &
+                   ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,      &
+                   ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,      &
+                   its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte        &
+                     )
+       enddo
        call mpas_timer_stop('CAMRAD_lw')
 
     case default
  end select radiation_lw_select
 
 !copy local arrays to MPAS grid:
- call radiation_lw_to_MPAS(configs,diag_physics,tend_physics,its,ite)
+ call radiation_lw_to_MPAS(configs,diag_physics,tend_physics,jts,jte)
 
 !call mpas_log_write('--- end subroutine driver_radiation_lw.')
 

@@ -175,14 +175,15 @@
  end subroutine deallocate_seaice
 
 !=================================================================================================================
- subroutine seaice_from_MPAS(configs,diag_physics,sfc_input,its,ite)
+ subroutine seaice_from_MPAS(configs,diag_physics,sfc_input,jts,jte)
 !=================================================================================================================
 
 !input and inout arguments:
  type(mpas_pool_type),intent(in):: configs
  type(mpas_pool_type),intent(inout):: diag_physics
  type(mpas_pool_type),intent(inout):: sfc_input
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !local pointers:
  character(len=StrKIND),pointer:: convection_scheme, &
@@ -235,77 +236,82 @@
  call mpas_pool_get_array(sfc_input,'xice'    ,xice    )
 
  do j = jts,jte
-    do i = its,ite
+    do i = its,ite_blk(j)
+       iCell = i + (j-1)*ime
        !--- in variables:
-       xice_p(i,j)      = xice(i)
-       glw_p(i,j)       = glw(i)
-       qgh_p(i,j)       = qgh(i)
-       snoalb_p(i,j)    = snoalb(i)
-       br_p(i,j)        = br(i)
-       chs_p(i,j)       = chs(i)
-       swdown_p(i,j)    = gsw(i)/(1._RKIND-sfc_albedo(i))
+       xice_p(i,j)      = xice(iCell)
+       glw_p(i,j)       = glw(iCell)
+       qgh_p(i,j)       = qgh(iCell)
+       snoalb_p(i,j)    = snoalb(iCell)
+       br_p(i,j)        = br(iCell)
+       chs_p(i,j)       = chs(iCell)
+       swdown_p(i,j)    = gsw(iCell)/(1._RKIND-sfc_albedo(iCell))
 
        !--- inout variables:
        do n = 1,num_soils
-          tslb_p(i,n,j) = tslb(n,i)
+          tslb_p(i,n,j) = tslb(n,iCell)
        enddo
-       z0_p(i,j)        = z0(i)
-       snow_p(i,j)      = snow(i)
-       snowc_p(i,j)     = snowc(i)
-       snowh_p(i,j)     = snowh(i)
-       tsk_p(i,j)       = skintemp(i)
-       cqs2_p(i,j)      = cqs2(i)
-       acsnom_p(i,j)    = acsnom(i)
-       acsnow_p(i,j)    = acsnow(i)
-       sfcrunoff_p(i,j) = sfcrunoff(i)
+       z0_p(i,j)        = z0(iCell)
+       snow_p(i,j)      = snow(iCell)
+       snowc_p(i,j)     = snowc(iCell)
+       snowh_p(i,j)     = snowh(iCell)
+       tsk_p(i,j)       = skintemp(iCell)
+       cqs2_p(i,j)      = cqs2(iCell)
+       acsnom_p(i,j)    = acsnom(iCell)
+       acsnow_p(i,j)    = acsnow(iCell)
+       sfcrunoff_p(i,j) = sfcrunoff(iCell)
        albsi_p(i,j)     = seaice_albedo_default
        snowsi_p(i,j)    = seaice_snowdepth_min
        icedepth_p(i,j)  = seaice_thickness_default
 
        !--- output variables:
-       hfx_p(i,j)       = hfx(i)
-       lh_p(i,j)        = lh(i)
-       qfx_p(i,j)       = qfx(i)
-       znt_p(i,j)       = znt(i)
-       grdflx_p(i,j)    = grdflx(i)
-       qsfc_p(i,j)      = qsfc(i)
-       chs2_p(i,j)      = chs2(i)
+       hfx_p(i,j)       = hfx(iCell)
+       lh_p(i,j)        = lh(iCell)
+       qfx_p(i,j)       = qfx(iCell)
+       znt_p(i,j)       = znt(iCell)
+       grdflx_p(i,j)    = grdflx(iCell)
+       qsfc_p(i,j)      = qsfc(iCell)
+       chs2_p(i,j)      = chs2(iCell)
 
        !modify the surface albedo and surface emissivity, and surface temperatures over sea-ice points:
-       if(xice(i).ge.xice_threshold .and. xice(i).le.1._RKIND) then
-          sfc_albedo_p(i,j) = (sfc_albedo(i) - 0.08_RKIND*(1._RKIND-xice(i))) / xice(i)
-          sfc_emiss_p(i,j)  = (sfc_emiss(i) - 0.98_RKIND*(1._RKIND-xice(i))) / xice(i)
+       if(xice(iCell).ge.xice_threshold .and. xice(iCell).le.1._RKIND) then
+          sfc_albedo_p(i,j) = (sfc_albedo(iCell) - 0.08_RKIND*(1._RKIND-xice(iCell))) / xice(iCell)
+          sfc_emiss_p(i,j)  = (sfc_emiss(iCell) - 0.98_RKIND*(1._RKIND-xice(iCell))) / xice(iCell)
        else
-          sfc_emiss_p(i,j)  = sfc_emiss(i)
-          sfc_albedo_p(i,j) = sfc_albedo(i)
+          sfc_emiss_p(i,j)  = sfc_emiss(iCell)
+          sfc_albedo_p(i,j) = sfc_albedo(iCell)
        endif
     enddo
 
     !calculate sea-surface and sea-ice temperatures over sea-ice grid cells:
-    call correct_tsk_over_seaice(ims,ime,jms,jme,its,ite,jts,jte,xice_threshold,xice_p, &
+    call correct_tsk_over_seaice(ims,ime,jms,jme,its,ite_blk(j),j,j,xice_threshold,xice_p, &
                                  tsk_p,tsk_sea,tsk_ice)
-    do i = its,ite
+    do i = its,ite_blk(j)
+       iCell = i + (j-1)*ime
        tsk_p(i,j) = tsk_ice(i,j)
     enddo
  enddo
 
  do j = jts,jte
-    do i = its,ite
+    do i = its,ite_blk(j)
+       iCell = i + (j-1)*ime
        sr_p(i,j)     = 0._RKIND
        rainbl_p(i,j) = 0._RKIND
     enddo
     if(microp_scheme .ne. 'off') then
        call mpas_pool_get_array(diag_physics,'sr',sr)
        call mpas_pool_get_array(diag_physics,'rainncv',rainncv)
-       do i = its,ite
-          sr_p(i,j) = sr(i)
-          rainbl_p(i,j) = rainbl_p(i,j) + rainncv(i)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          sr_p(i,j) = sr(iCell)
+          rainbl_p(i,j) = rainbl_p(i,j) + rainncv(iCell)
        enddo
     endif
     if(convection_scheme .ne. 'off') then
        call mpas_pool_get_array(diag_physics,'raincv',raincv)
-       do i = its,ite
-          rainbl_p(i,j) = rainbl_p(i,j) + raincv(i)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          rainbl_p(i,j) = rainbl_p(i,j) + raincv(iCell)
        enddo
     endif
  enddo
@@ -317,11 +323,12 @@
        call mpas_pool_get_array(diag_physics,'snopcx' ,snopcx )
 
        do j = jts,jte
-          do i = its,ite
+          do i = its,ite_blk(j)
+             iCell = i + (j-1)*ime
              !--- inout and out optional variables:
-             noahres_p(i,j) = noahres(i)
-             potevp_p(i,j)  = potevp(i)
-             snopcx_p(i,j)  = snopcx(i)
+             noahres_p(i,j) = noahres(iCell)
+             potevp_p(i,j)  = potevp(iCell)
+             snopcx_p(i,j)  = snopcx(iCell)
           enddo
        enddo
 
@@ -333,14 +340,15 @@
  end subroutine seaice_from_MPAS
 
 !=================================================================================================================
- subroutine seaice_to_MPAS(configs,diag_physics,sfc_input,its,ite)
+ subroutine seaice_to_MPAS(configs,diag_physics,sfc_input,jts,jte)
 !=================================================================================================================
 
 !input and inout arguments:
  type(mpas_pool_type),intent(in):: configs
  type(mpas_pool_type),intent(inout):: diag_physics
  type(mpas_pool_type),intent(inout):: sfc_input
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !local pointers:
  character(len=StrKIND),pointer:: lsm_scheme
@@ -385,9 +393,10 @@
 
 !--- reconstruct local variables as functions of the seaice fraction:
  do j = jts,jte
-    do i = its,ite
+    do i = its,ite_blk(j)
+       iCell = i + (j-1)*ime
        if(xice_p(i,j).ge.xice_threshold .and. xice_p(i,j).le.1._RKIND) then
-          cpm(i) = xice_p(i,j)*cpm(i) + (1._RKIND-xice_p(i,j))*cpm_sea(i,j)
+          cpm(iCell) = xice_p(i,j)*cpm(iCell) + (1._RKIND-xice_p(i,j))*cpm_sea(i,j)
 
           chs_p(i,j)  = xice_p(i,j)*chs_p(i,j)  + (1._RKIND-xice_p(i,j))*chs_sea(i,j)
           chs2_p(i,j) = xice_p(i,j)*chs2_p(i,j) + (1._RKIND-xice_p(i,j))*chs2_sea(i,j)
@@ -406,34 +415,35 @@
 
 !--- update all variables:
  do j = jts,jte
-    do i = its,ite
+    do i = its,ite_blk(j)
+       iCell = i + (j-1)*ime
        !--- inout variables:
        do n = 1,num_soils
-          tslb(n,i) = tslb_p(i,n,j)
+          tslb(n,iCell) = tslb_p(i,n,j)
        enddo
-       z0(i)        = z0_p(i,j)
-       snow(i)      = snow_p(i,j)
-       snowc(i)     = snowc_p(i,j)
-       snowh(i)     = snowh_p(i,j)
-       skintemp(i)  = tsk_p(i,j)
-       acsnom(i)    = acsnom_p(i,j)
-       acsnow(i)    = acsnow_p(i,j)
-       sfcrunoff(i) = sfcrunoff_p(i,j)
+       z0(iCell)        = z0_p(i,j)
+       snow(iCell)      = snow_p(i,j)
+       snowc(iCell)     = snowc_p(i,j)
+       snowh(iCell)     = snowh_p(i,j)
+       skintemp(iCell)  = tsk_p(i,j)
+       acsnom(iCell)    = acsnom_p(i,j)
+       acsnow(iCell)    = acsnow_p(i,j)
+       sfcrunoff(iCell) = sfcrunoff_p(i,j)
 
        !--- output variables:
-       znt(i)       = znt_p(i,j)
-       grdflx(i)    = grdflx_p(i,j)
+       znt(iCell)       = znt_p(i,j)
+       grdflx(iCell)    = grdflx_p(i,j)
 
-       chs(i)  = chs_p(i,j)
-       chs2(i) = chs2_p(i,j)
-       cqs2(i) = cqs2_p(i,j)
-       qsfc(i) = qsfc_p(i,j)
-       qgh(i)  = qgh_p(i,j)
-       hfx(i)  = hfx_p(i,j)
-       qfx(i)  = qfx_p(i,j)
-       lh(i)   = lh_p(i,j)
-       sfc_albedo(i) = sfc_albedo_p(i,j)
-       sfc_emiss(i)  = sfc_emiss_p(i,j)
+       chs(iCell)  = chs_p(i,j)
+       chs2(iCell) = chs2_p(i,j)
+       cqs2(iCell) = cqs2_p(i,j)
+       qsfc(iCell) = qsfc_p(i,j)
+       qgh(iCell)  = qgh_p(i,j)
+       hfx(iCell)  = hfx_p(i,j)
+       qfx(iCell)  = qfx_p(i,j)
+       lh(iCell)   = lh_p(i,j)
+       sfc_albedo(iCell) = sfc_albedo_p(i,j)
+       sfc_emiss(iCell)  = sfc_emiss_p(i,j)
     enddo
  enddo
 
@@ -444,11 +454,12 @@
        call mpas_pool_get_array(diag_physics,'snopcx' ,snopcx )
 
        do j = jts,jte
-          do i = its,ite
+          do i = its,ite_blk(j)
+             iCell = i + (j-1)*ime
              !--- inout and out optional variables:
-             noahres(i) = noahres_p(i,j)
-             potevp(i)  = potevp_p(i,j)
-             snopcx(i)  = snopcx_p(i,j)
+             noahres(iCell) = noahres_p(i,j)
+             potevp(iCell)  = potevp_p(i,j)
+             snopcx(iCell)  = snopcx_p(i,j)
           enddo
        enddo
 
@@ -460,12 +471,14 @@
  end subroutine seaice_to_MPAS
 
 !=================================================================================================================
- subroutine driver_seaice(configs,diag_physics,sfc_input,its,ite)
+ subroutine driver_seaice(configs,diag_physics,sfc_input,jts,jte)
 !=================================================================================================================
 
 !input arguments:
  type(mpas_pool_type),intent(in):: configs
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
+ integer:: jb      !block of the physics grid passed to the parameterization.
 
 !inout arguments:
  type(mpas_pool_type),intent(inout):: diag_physics
@@ -481,76 +494,80 @@
  call mpas_pool_get_config(configs,'config_lsm_scheme',lsm_scheme)
 
 !copy MPAS arrays to local arrays:
- call seaice_from_MPAS(configs,diag_physics,sfc_input,its,ite)
+ call seaice_from_MPAS(configs,diag_physics,sfc_input,jts,jte)
 
  sf_select: select case(trim(lsm_scheme))
     case("sf_noah")
-       call seaice_noah( &
-                dz8w   = dz_p         , p8w3d     = pres2_hyd_p , t3d      = t_p         , &
-                qv3d   = qv_p         , xice      = xice_p      , snoalb2d = snoalb_p    , &
-                glw    = glw_p        , swdown    = swdown_p    , rainbl   = rainbl_p    , &
-                sr     = sr_p         , qgh       = qgh_p       , tsk      = tsk_p       , &
-                hfx    = hfx_p        , qfx       =  qfx_p      , lh       = lh_p        , &
-                grdflx = grdflx_p     , qsfc      = qsfc_p      , emiss    = sfc_emiss_p , &
-                albedo = sfc_albedo_p , rib       = br_p        , cqs2     = cqs2_p      , &
-                chs    = chs_p        , chs2      = chs2_p      , z02d     = z0_p        , &
-                znt    = znt_p        , tslb      = tslb_p      , snow     = snow_p      , &
-                snowc  = snowc_p      , snowh2d   = snowh_p     , acsnow   = acsnow_p    , &
-                acsnom = acsnom_p     , sfcrunoff = sfcrunoff_p , albsi    = albsi_p     , &
-                snowsi = snowsi_p     , icedepth  = icedepth_p  , dt       = dt_pbl      , &
-                frpcpn = frpcpn       , noahres = noahres_p     , potevp  = potevp_p     , &
-                snopcx    = snopcx_p                                                     , &
-                seaice_albedo_opt        = seaice_albedo_opt        ,                      &
-                seaice_albedo_default    = seaice_albedo_default    ,                      &
-                seaice_thickness_opt     = seaice_thickness_opt     ,                      &
-                seaice_thickness_default = seaice_thickness_default ,                      &
-                seaice_snowdepth_opt     = seaice_snowdepth_opt     ,                      &
-                seaice_snowdepth_max     = seaice_snowdepth_max     ,                      &
-                seaice_snowdepth_min     = seaice_snowdepth_min     ,                      &
-                xice_threshold           = xice_threshold           ,                      &
-                num_soil_layers          = num_soils                ,                      &
-                sf_urban_physics         = sf_urban_physics         ,                      &
-                ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,    &
-                ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,    &
-                its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte      &
-                       )
+       do jb = jts,jte
+          call seaice_noah( &
+                   dz8w   = dz_p         , p8w3d     = pres2_hyd_p , t3d      = t_p         , &
+                   qv3d   = qv_p         , xice      = xice_p      , snoalb2d = snoalb_p    , &
+                   glw    = glw_p        , swdown    = swdown_p    , rainbl   = rainbl_p    , &
+                   sr     = sr_p         , qgh       = qgh_p       , tsk      = tsk_p       , &
+                   hfx    = hfx_p        , qfx       =  qfx_p      , lh       = lh_p        , &
+                   grdflx = grdflx_p     , qsfc      = qsfc_p      , emiss    = sfc_emiss_p , &
+                   albedo = sfc_albedo_p , rib       = br_p        , cqs2     = cqs2_p      , &
+                   chs    = chs_p        , chs2      = chs2_p      , z02d     = z0_p        , &
+                   znt    = znt_p        , tslb      = tslb_p      , snow     = snow_p      , &
+                   snowc  = snowc_p      , snowh2d   = snowh_p     , acsnow   = acsnow_p    , &
+                   acsnom = acsnom_p     , sfcrunoff = sfcrunoff_p , albsi    = albsi_p     , &
+                   snowsi = snowsi_p     , icedepth  = icedepth_p  , dt       = dt_pbl      , &
+                   frpcpn = frpcpn       , noahres = noahres_p     , potevp  = potevp_p     , &
+                   snopcx    = snopcx_p                                                     , &
+                   seaice_albedo_opt        = seaice_albedo_opt        ,                      &
+                   seaice_albedo_default    = seaice_albedo_default    ,                      &
+                   seaice_thickness_opt     = seaice_thickness_opt     ,                      &
+                   seaice_thickness_default = seaice_thickness_default ,                      &
+                   seaice_snowdepth_opt     = seaice_snowdepth_opt     ,                      &
+                   seaice_snowdepth_max     = seaice_snowdepth_max     ,                      &
+                   seaice_snowdepth_min     = seaice_snowdepth_min     ,                      &
+                   xice_threshold           = xice_threshold           ,                      &
+                   num_soil_layers          = num_soils                ,                      &
+                   sf_urban_physics         = sf_urban_physics         ,                      &
+                   ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,    &
+                   ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,    &
+                   its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte      &
+                          )
+       enddo
 
 
     case("sf_noahmp")
-       call seaice_noah( &
-                dz8w   = dz_p         , p8w3d     = pres2_hyd_p , t3d      = t_p         , &
-                qv3d   = qv_p         , xice      = xice_p      , snoalb2d = snoalb_p    , &
-                glw    = glw_p        , swdown    = swdown_p    , rainbl   = rainbl_p    , &
-                sr     = sr_p         , qgh       = qgh_p       , tsk      = tsk_p       , &
-                hfx    = hfx_p        , qfx       =  qfx_p      , lh       = lh_p        , &
-                grdflx = grdflx_p     , qsfc      = qsfc_p      , emiss    = sfc_emiss_p , &
-                albedo = sfc_albedo_p , rib       = br_p        , cqs2     = cqs2_p      , &
-                chs    = chs_p        , chs2      = chs2_p      , z02d     = z0_p        , &
-                znt    = znt_p        , tslb      = tslb_p      , snow     = snow_p      , &
-                snowc  = snowc_p      , snowh2d   = snowh_p     , acsnow   = acsnow_p    , &
-                acsnom = acsnom_p     , sfcrunoff = sfcrunoff_p , albsi    = albsi_p     , &
-                snowsi = snowsi_p     , icedepth  = icedepth_p  , dt       = dt_pbl      , &
-                frpcpn = frpcpn       ,                                                    &
-                seaice_albedo_opt        = seaice_albedo_opt        ,                      &
-                seaice_albedo_default    = seaice_albedo_default    ,                      &
-                seaice_thickness_opt     = seaice_thickness_opt     ,                      &
-                seaice_thickness_default = seaice_thickness_default ,                      &
-                seaice_snowdepth_opt     = seaice_snowdepth_opt     ,                      &
-                seaice_snowdepth_max     = seaice_snowdepth_max     ,                      &
-                seaice_snowdepth_min     = seaice_snowdepth_min     ,                      &
-                xice_threshold           = xice_threshold           ,                      &
-                num_soil_layers          = num_soils                ,                      &
-                sf_urban_physics         = sf_urban_physics         ,                      &
-                ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,    &
-                ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,    &
-                its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte      &
-                       )
+       do jb = jts,jte
+          call seaice_noah( &
+                   dz8w   = dz_p         , p8w3d     = pres2_hyd_p , t3d      = t_p         , &
+                   qv3d   = qv_p         , xice      = xice_p      , snoalb2d = snoalb_p    , &
+                   glw    = glw_p        , swdown    = swdown_p    , rainbl   = rainbl_p    , &
+                   sr     = sr_p         , qgh       = qgh_p       , tsk      = tsk_p       , &
+                   hfx    = hfx_p        , qfx       =  qfx_p      , lh       = lh_p        , &
+                   grdflx = grdflx_p     , qsfc      = qsfc_p      , emiss    = sfc_emiss_p , &
+                   albedo = sfc_albedo_p , rib       = br_p        , cqs2     = cqs2_p      , &
+                   chs    = chs_p        , chs2      = chs2_p      , z02d     = z0_p        , &
+                   znt    = znt_p        , tslb      = tslb_p      , snow     = snow_p      , &
+                   snowc  = snowc_p      , snowh2d   = snowh_p     , acsnow   = acsnow_p    , &
+                   acsnom = acsnom_p     , sfcrunoff = sfcrunoff_p , albsi    = albsi_p     , &
+                   snowsi = snowsi_p     , icedepth  = icedepth_p  , dt       = dt_pbl      , &
+                   frpcpn = frpcpn       ,                                                    &
+                   seaice_albedo_opt        = seaice_albedo_opt        ,                      &
+                   seaice_albedo_default    = seaice_albedo_default    ,                      &
+                   seaice_thickness_opt     = seaice_thickness_opt     ,                      &
+                   seaice_thickness_default = seaice_thickness_default ,                      &
+                   seaice_snowdepth_opt     = seaice_snowdepth_opt     ,                      &
+                   seaice_snowdepth_max     = seaice_snowdepth_max     ,                      &
+                   seaice_snowdepth_min     = seaice_snowdepth_min     ,                      &
+                   xice_threshold           = xice_threshold           ,                      &
+                   num_soil_layers          = num_soils                ,                      &
+                   sf_urban_physics         = sf_urban_physics         ,                      &
+                   ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,    &
+                   ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,    &
+                   its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte      &
+                          )
+       enddo
 
     case default
  end select sf_select
 
 !copy local arrays to MPAS grid:
- call seaice_to_MPAS(configs,diag_physics,sfc_input,its,ite)
+ call seaice_to_MPAS(configs,diag_physics,sfc_input,jts,jte)
 
 !call mpas_log_write('--- end subroutine driver_seaice:')
 

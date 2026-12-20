@@ -211,6 +211,7 @@
     u1d,v1d,u1d2,v1d2,qv1d,p1d,t1d,qc1d,rho1d,dz8w1d,dz2w1d
 
  real(kind=RKIND),dimension(its:ite):: rstoch1d
+ real(kind=RKIND),dimension(its:ite,kts:kte):: pattern_spp_hv
 
  real(kind=RKIND),dimension(ims:ime,jms:jme):: qstar,wstar
 
@@ -244,8 +245,21 @@
        qstar_hv(i) = qstar(i,j)
     enddo
 
-    call sf_mynn_pre_run(its,ite,kte,itimestep,dz8w,u3d,v3d,p3d,t3d,rho3d,qv3d,qc3d,f_spp, &
-              pattern_spp_pbl,ust_hv,mol_hv,qsfc_hv,qstar_hv,dz8w1d,u1d,v1d,p1d,t1d,rho1d, &
+    !pass the (its:ite,kts:kte) section of block j: passing the whole (ims:ime,kms:kme,jms:jme) arrays
+    !only works when jms=jme and its:ite=ims:ime.
+    if(f_spp) then
+       do k = kts,kte
+       do i = its,ite
+          pattern_spp_hv(i,k) = pattern_spp_pbl(i,k,j)
+       enddo
+       enddo
+    else
+       pattern_spp_hv(its:ite,kts:kte) = 0._RKIND
+    endif
+    call sf_mynn_pre_run(its,ite,kte,itimestep,dz8w(its:ite,kts:kte,j),u3d(its:ite,kts:kte,j),    &
+              v3d(its:ite,kts:kte,j),p3d(its:ite,kts:kte,j),t3d(its:ite,kts:kte,j),                &
+              rho3d(its:ite,kts:kte,j),qv3d(its:ite,kts:kte,j),qc3d(its:ite,kts:kte,j),f_spp,      &
+              pattern_spp_hv,ust_hv,mol_hv,qsfc_hv,qstar_hv,dz8w1d,u1d,v1d,p1d,t1d,rho1d, &
               qv1d,qc1d,rstoch1d,dz2w1d,u1d2,v1d2,errmsg,errflg)
 
     !input arguments:

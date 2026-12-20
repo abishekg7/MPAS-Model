@@ -30,7 +30,7 @@
                 ,ids,ide,jds,jde,kds,kde                 &
                 ,ims,ime,jms,jme,kms,kme                 &
                 ,its,ite,jts,jte,kts,kte                 &
-                ,errmsg,errflg,nproma)
+                ,errmsg,errflg)
 !=================================================================================================================
 !-- u3d         3d u-velocity interpolated to theta points (m/s)
 !-- v3d         3d v-velocity interpolated to theta points (m/s)
@@ -82,7 +82,10 @@
 !-- jte         end index for j in tile
 !-- kts         start index for k in tile
 !-- kte         end index for k in tile
-!-- nproma      maximum number of columns per block passed to the scheme (<= 0: whole tile)
+!
+!-- the local work arrays of the scheme are dimensioned by its:ite. to keep them small enough to stay in cache,
+!   the caller (driver_convection in mpas_atmphys_driver_convection.F) splits its tile into blocks of at most
+!   config_nproma columns and calls cu_ntiedtke_driver once per block.
 !-----------------------------------------------------------------------------------------------------------------
 
 !--- input arguments:
@@ -93,7 +96,6 @@
                       its,ite,jts,jte,kts,kte
 
  integer,intent(in):: itimestep,stepcu
- integer,intent(in),optional:: nproma
 
  real(kind=kind_phys),intent(in):: cp,grav,rd,rv,xlf,xls,xlv
 
@@ -135,7 +137,7 @@
  integer,intent(out):: errflg
 
 !--- local variables:
- integer:: i,j,ibs,ibe,nb
+ integer:: i,j
 
 !-----------------------------------------------------------------------------------------------------------------
 
@@ -154,31 +156,20 @@
     enddo
  enddo
 
-!--- process the tile in blocks of at most nproma columns so that the work arrays of the scheme
-!    stay small enough to remain in cache. nproma <= 0 (or absent) processes the whole tile at once.
- nb = ite-its+1
- if(present(nproma)) then
-    if(nproma > 0) nb = min(nproma,nb)
- endif
- nb = max(nb,1)
-
  do j = jts,jte
-    do ibs = its,ite,nb
-       ibe = min(ibs+nb-1,ite)
-       call cu_ntiedtke_block( &
-                dt,itimestep,stepcu                     &
-               ,raincv,pratec,qfx,hfx                   &
-               ,u3d,v3d,w,t3d,qv3d,qc3d,qi3d,pi3d,rho3d &
-               ,qvften,thften                           &
-               ,dz8w,pcps,p8w,xland,dx                  &
-               ,f_qc,f_qi,grav                          &
-               ,rthcuten,rqvcuten,rqccuten,rqicuten     &
-               ,rucuten,rvcuten                         &
-               ,ims,ime,jms,jme,kms,kme                 &
-               ,ibs,ibe,j,kts,kte                       &
-               ,errmsg,errflg)
-       if(errflg /= 0) return
-    enddo
+    call cu_ntiedtke_block( &
+             dt,itimestep,stepcu                     &
+            ,raincv,pratec,qfx,hfx                   &
+            ,u3d,v3d,w,t3d,qv3d,qc3d,qi3d,pi3d,rho3d &
+            ,qvften,thften                           &
+            ,dz8w,pcps,p8w,xland,dx                  &
+            ,f_qc,f_qi,grav                          &
+            ,rthcuten,rqvcuten,rqccuten,rqicuten     &
+            ,rucuten,rvcuten                         &
+            ,ims,ime,jms,jme,kms,kme                 &
+            ,its,ite,j,kts,kte                       &
+            ,errmsg,errflg)
+    if(errflg /= 0) return
  enddo
 
  end subroutine cu_ntiedtke_driver

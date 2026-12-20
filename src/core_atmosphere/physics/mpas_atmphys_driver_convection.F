@@ -402,7 +402,7 @@
  end subroutine init_convection
 
 !=================================================================================================================
- subroutine driver_convection(itimestep,configs,mesh,sfc_input,diag_physics,tend_physics,its,ite)
+ subroutine driver_convection(itimestep,configs,mesh,sfc_input,diag_physics,tend_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
@@ -410,7 +410,9 @@
  type(mpas_pool_type),intent(in):: mesh
  type(mpas_pool_type),intent(in):: sfc_input
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
+ integer:: jb      !block of the physics grid passed to the parameterization.
  integer,intent(in):: itimestep
 
 !inout arguments:
@@ -428,7 +430,6 @@
 !local pointers:
  logical,pointer:: config_do_restart
  integer,pointer:: gfconv_closure_deep,gfconv_closure_shallow
- integer,pointer:: nproma
  character(len=StrKIND),pointer:: convection_scheme
  real(kind=RKIND),pointer:: len_disp
 
@@ -453,14 +454,13 @@
 
  call mpas_pool_get_config(configs,'config_gfconv_closure_deep',gfconv_closure_deep)
  call mpas_pool_get_config(configs,'config_gfconv_closure_shallow',gfconv_closure_shallow)
- call mpas_pool_get_config(configs,'config_nproma'           ,nproma           )
  call mpas_pool_get_config(configs,'config_len_disp'         ,len_disp         )
  call mpas_pool_get_config(configs,'config_do_restart'       ,config_do_restart)
  call mpas_pool_get_config(configs,'config_convection_scheme',convection_scheme)
 
 !initialize instantaneous precipitation, and copy convective tendencies from the dynamics to
 !the physics grid:
- call convection_from_MPAS(dt_dyn,configs,mesh,sfc_input,diag_physics,tend_physics,its,ite)
+ call convection_from_MPAS(dt_dyn,configs,mesh,sfc_input,diag_physics,tend_physics,jts,jte)
 
 !... convert the convection time-step to minutes:
  cudt = dt_cu/60.
@@ -470,7 +470,8 @@
  cudtacttime = -1
  adapt_step_flag = .false.
  do j = jts, jte
- do i = its, ite
+ do i = its, ite_blk(j)
+    iCell = i + (j-1)*ime
     cu_act_flag(i,j) = .false.
  enddo
  enddo
@@ -483,36 +484,38 @@
 
     case ("cu_grell_freitas")
        call mpas_timer_start('Grell-Freitas')
-       call cu_grell_freitas( &
-             itimestep       = itimestep              , dt            = dt_dyn          , &
-             dxCell          = dx_p                   , areaCell      = area_p          , &
-             u               = u_p                    , v             = v_p             , &
-             w               = w_p                    , t             = t_p             , &
-             q               = qv_p                   , rho           = rho_p           , &
-             p               = pres_hyd_p             , pi            = pi_p            , &
-             p8w             = pres2_hyd_p            , dz8w          = dz_p            , &
-             ht              = ht_p                   , xland         = xland_p         , &
-             gsw             = gsw_p                  , xlv           = xlv             , &
-             cp              = cp                     , g             = gravity         , &
-             r_v             = R_v                    , hfx           = hfx_p           , &
-             qfx             = qfx_p                  , rthblten      = rthblten_p      , &
-             rqvblten        = rqvblten_p             , rthften       = rthdynten_p     , &
-             rqvften         = rqvdynten_p            , rthraten      = rthraten_p      , &
-             kpbl            = kpbl_p                 , raincv        = raincv_p        , &
-             pratec          = pratec_p               , htop          = cutop_p         , &
-             hbot            = cubot_p                , k22_shallow   = k22_shallow_p   , & 
-             kbcon_shallow   = kbcon_shallow_p        , ktop_shallow  = ktop_shallow_p  , & 
-             xmb_total       = xmb_total_p            , xmb_shallow   = xmb_shallow_p   , &
-             gdc             = qccu_p                 , gdc2          = qicu_p          , &
-             rthcuten        = rthcuten_p             , rqvcuten      = rqvcuten_p      , & 
-             rqccuten        = rqccuten_p             , rqicuten      = rqicuten_p      , &
-             ichoice_deep    = gfconv_closure_deep                                      , &
-             ichoice_shallow = gfconv_closure_shallow                                   , &
-             ishallow_g3     = ishallow                                                 , &
-             ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde      , &
-             ims = ims , ime = ime , jms = jms , jme = jme , kms = kds , kme = kme      , &
-             its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte        &
-                            )
+       do jb = jts,jte
+          call cu_grell_freitas( &
+                itimestep       = itimestep              , dt            = dt_dyn          , &
+                dxCell          = dx_p                   , areaCell      = area_p          , &
+                u               = u_p                    , v             = v_p             , &
+                w               = w_p                    , t             = t_p             , &
+                q               = qv_p                   , rho           = rho_p           , &
+                p               = pres_hyd_p             , pi            = pi_p            , &
+                p8w             = pres2_hyd_p            , dz8w          = dz_p            , &
+                ht              = ht_p                   , xland         = xland_p         , &
+                gsw             = gsw_p                  , xlv           = xlv             , &
+                cp              = cp                     , g             = gravity         , &
+                r_v             = R_v                    , hfx           = hfx_p           , &
+                qfx             = qfx_p                  , rthblten      = rthblten_p      , &
+                rqvblten        = rqvblten_p             , rthften       = rthdynten_p     , &
+                rqvften         = rqvdynten_p            , rthraten      = rthraten_p      , &
+                kpbl            = kpbl_p                 , raincv        = raincv_p        , &
+                pratec          = pratec_p               , htop          = cutop_p         , &
+                hbot            = cubot_p                , k22_shallow   = k22_shallow_p   , & 
+                kbcon_shallow   = kbcon_shallow_p        , ktop_shallow  = ktop_shallow_p  , & 
+                xmb_total       = xmb_total_p            , xmb_shallow   = xmb_shallow_p   , &
+                gdc             = qccu_p                 , gdc2          = qicu_p          , &
+                rthcuten        = rthcuten_p             , rqvcuten      = rqvcuten_p      , & 
+                rqccuten        = rqccuten_p             , rqicuten      = rqicuten_p      , &
+                ichoice_deep    = gfconv_closure_deep                                      , &
+                ichoice_shallow = gfconv_closure_shallow                                   , &
+                ishallow_g3     = ishallow                                                 , &
+                ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde      , &
+                ims = ims , ime = ime , jms = jms , jme = jme , kms = kds , kme = kme      , &
+                its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte        &
+                               )
+       enddo
        call mpas_timer_stop('Grell-Freitas')
 
     case ("cu_kain_fritsch")
@@ -523,91 +526,96 @@
        endif
 
        call mpas_timer_start('Kain-Fritsch')
-       call kf_eta_cps ( &
-             pcps            = pres_hyd_p      , t         = t_p        ,            &
-             dt              = dt_dyn          , ktau      = ktau       ,            &
-             dxCell          = dx_p            , areaCell  = area_p     ,            &
-             cudt            = cudt            , curr_secs = curr_secs  ,            & 
-             adapt_step_flag = adapt_step_flag , rho       = rho_p      ,            &
-             raincv          = raincv_p        , pratec    = pratec_p   ,            &
-             nca             = nca_p           , u         = u_p        ,            &
-             v               = v_p             , th        = th_p       ,            &
-             pi              = pi_p            , w         = w_p        ,            &
-             dz8w            = dz_p            , w0avg     = w0avg_p    ,            &
-             xlv0            = xlv0            , xlv1      = xlv1       ,            &
-             xls0            = xls0            , xls1      = xls1       ,            &
-             cp              = cp              , r         = r_d        ,            &
-             g               = gravity         , ep1       = ep_1       ,            &
-             ep2             = ep_2            , svp1      = svp1       ,            &
-             svp2            = svp2            , svp3      = svp3       ,            &
-             svpt0           = svpt0           , stepcu    = n_cu       ,            &
-             cu_act_flag     = cu_act_flag     , warm_rain = warm_rain  ,            &
-             cutop           = cutop_p         , cubot     = cubot_p    ,            &
-             qv              = qv_p            , f_qr      = f_qr       ,            &
-             f_qi            = f_qi            , f_qs      = f_qs       ,            &
-             rthcuten        = rthcuten_p      , rqvcuten  = rqvcuten_p ,            &
-             rqccuten        = rqccuten_p      , rqrcuten  = rqrcuten_p ,            &
-             rqicuten        = rqicuten_p      , rqscuten  = rqscuten_p ,            &
-             ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde , &
-             ims = ims , ime = ime , jms = jms , jme = jme , kms = kds , kme = kme , &
-             its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte   &
-                        )
+       do jb = jts,jte
+          call kf_eta_cps ( &
+                pcps            = pres_hyd_p      , t         = t_p        ,            &
+                dt              = dt_dyn          , ktau      = ktau       ,            &
+                dxCell          = dx_p            , areaCell  = area_p     ,            &
+                cudt            = cudt            , curr_secs = curr_secs  ,            & 
+                adapt_step_flag = adapt_step_flag , rho       = rho_p      ,            &
+                raincv          = raincv_p        , pratec    = pratec_p   ,            &
+                nca             = nca_p           , u         = u_p        ,            &
+                v               = v_p             , th        = th_p       ,            &
+                pi              = pi_p            , w         = w_p        ,            &
+                dz8w            = dz_p            , w0avg     = w0avg_p    ,            &
+                xlv0            = xlv0            , xlv1      = xlv1       ,            &
+                xls0            = xls0            , xls1      = xls1       ,            &
+                cp              = cp              , r         = r_d        ,            &
+                g               = gravity         , ep1       = ep_1       ,            &
+                ep2             = ep_2            , svp1      = svp1       ,            &
+                svp2            = svp2            , svp3      = svp3       ,            &
+                svpt0           = svpt0           , stepcu    = n_cu       ,            &
+                cu_act_flag     = cu_act_flag     , warm_rain = warm_rain  ,            &
+                cutop           = cutop_p         , cubot     = cubot_p    ,            &
+                qv              = qv_p            , f_qr      = f_qr       ,            &
+                f_qi            = f_qi            , f_qs      = f_qs       ,            &
+                rthcuten        = rthcuten_p      , rqvcuten  = rqvcuten_p ,            &
+                rqccuten        = rqccuten_p      , rqrcuten  = rqrcuten_p ,            &
+                rqicuten        = rqicuten_p      , rqscuten  = rqscuten_p ,            &
+                ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde , &
+                ims = ims , ime = ime , jms = jms , jme = jme , kms = kds , kme = kme , &
+                its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte   &
+                           )
+       enddo
        call mpas_timer_stop('Kain-Fritsch')
 
     case("cu_tiedtke")
        call mpas_timer_start('Tiedtke')
-       call cu_tiedtke( &
-             pcps        = pres_hyd_p  , p8w       = pres2_hyd_p   ,                 &
-             znu         = znu_hyd_p   , t3d       = t_p           ,                 &
-             dt          = dt_dyn      , itimestep = initflag      ,                 &
-             stepcu      = n_cu        , raincv    = raincv_p      ,                 &
-             pratec      = pratec_p    , qfx       = qfx_p         ,                 &
-             u3d         = u_p         , v3d       = v_p           ,                 &
-             w           = w_p         , qv3d      = qv_p          ,                 &
-             qc3d        = qc_p        , qi3d      = qi_p          ,                 &
-             pi3d        = pi_p        , rho3d     = rho_p         ,                 &
-             qvften      = rqvdynten_p , qvpblten  = rqvdynblten_p ,                 &
-             dz8w        = dz_p        , xland     = xland_p       ,                 &
-             cu_act_flag = cu_act_flag , f_qc      = f_qc          ,                 &
-             f_qi        = f_qi        , rthcuten  = rthcuten_p    ,                 &
-             rqvcuten    = rqvcuten_p  , rqccuten  = rqccuten_p    ,                 &
-             rqicuten    = rqicuten_p  , rucuten   = rucuten_p     ,                 &
-             rvcuten     = rvcuten_p   ,                                             &
-             ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde , &
-             ims = ims , ime = ime , jms = jms , jme = jme , kms = kds , kme = kme , &
-             its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte   &
-                      )
+       do jb = jts,jte
+          call cu_tiedtke( &
+                pcps        = pres_hyd_p  , p8w       = pres2_hyd_p   ,                 &
+                znu         = znu_hyd_p   , t3d       = t_p           ,                 &
+                dt          = dt_dyn      , itimestep = initflag      ,                 &
+                stepcu      = n_cu        , raincv    = raincv_p      ,                 &
+                pratec      = pratec_p    , qfx       = qfx_p         ,                 &
+                u3d         = u_p         , v3d       = v_p           ,                 &
+                w           = w_p         , qv3d      = qv_p          ,                 &
+                qc3d        = qc_p        , qi3d      = qi_p          ,                 &
+                pi3d        = pi_p        , rho3d     = rho_p         ,                 &
+                qvften      = rqvdynten_p , qvpblten  = rqvdynblten_p ,                 &
+                dz8w        = dz_p        , xland     = xland_p       ,                 &
+                cu_act_flag = cu_act_flag , f_qc      = f_qc          ,                 &
+                f_qi        = f_qi        , rthcuten  = rthcuten_p    ,                 &
+                rqvcuten    = rqvcuten_p  , rqccuten  = rqccuten_p    ,                 &
+                rqicuten    = rqicuten_p  , rucuten   = rucuten_p     ,                 &
+                rvcuten     = rvcuten_p   ,                                             &
+                ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde , &
+                ims = ims , ime = ime , jms = jms , jme = jme , kms = kds , kme = kme , &
+                its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte   &
+                         )
+       enddo
        call mpas_timer_stop('Tiedtke')
 
     case("cu_ntiedtke")
        call mpas_timer_start('cu_ntiedtke')
-       call cu_ntiedtke_driver( &
-             pcps     = pres_hyd_p , p8w         = pres2_hyd_p ,                     &
-             t3d      = t_p        , dz8w        = dz_p        ,                     &
-             dt       = dt_dyn     , itimestep   = initflag    ,                     &
-             stepcu   = n_cu       , raincv      = raincv_p    ,                     &
-             pratec   = pratec_p   , qfx         = qfx_p       ,                     &
-             hfx      = hfx_p      , xland       = xland_p     ,                     &
-             dx       = dx_p       , u3d         = u_p         ,                     &
-             v3d      = v_p        , w           = w_p         ,                     &
-             qv3d     = qv_p       , qc3d        = qc_p        ,                     &
-             qi3d     = qi_p       , pi3d        = pi_p        ,                     &
-             rho3d    = rho_p      , qvften      = rqvften_p   ,                     &
-             thften   = rthften_p  , cu_act_flag = cu_act_flag ,                     &
-             f_qc     = f_qc       , f_qi        = f_qi        ,                     &
-             rthcuten = rthcuten_p , rqvcuten    = rqvcuten_p  ,                     &
-             rqccuten = rqccuten_p , rqicuten    = rqicuten_p  ,                     &
-             rucuten  = rucuten_p  , rvcuten     = rvcuten_p   ,                     &
-             grav     = gravity    , xlf         = xlf         ,                     &
-             xls      = xls        , xlv         = xlv         ,                     &
-             rd       = R_d        , rv          = R_v         ,                     &
-             cp       = cp         ,                                                 &
-             errmsg   = errmsg     , errflg      = errflg      ,                     &
-             nproma   = nproma     ,                                                 &
-             ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde , &
-             ims = ims , ime = ime , jms = jms , jme = jme , kms = kds , kme = kme , &
-             its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte   &
-                              )
+       do jb = jts,jte
+          call cu_ntiedtke_driver( &
+                pcps     = pres_hyd_p , p8w         = pres2_hyd_p ,                     &
+                t3d      = t_p        , dz8w        = dz_p        ,                     &
+                dt       = dt_dyn     , itimestep   = initflag    ,                     &
+                stepcu   = n_cu       , raincv      = raincv_p    ,                     &
+                pratec   = pratec_p   , qfx         = qfx_p       ,                     &
+                hfx      = hfx_p      , xland       = xland_p     ,                     &
+                dx       = dx_p       , u3d         = u_p         ,                     &
+                v3d      = v_p        , w           = w_p         ,                     &
+                qv3d     = qv_p       , qc3d        = qc_p        ,                     &
+                qi3d     = qi_p       , pi3d        = pi_p        ,                     &
+                rho3d    = rho_p      , qvften      = rqvften_p   ,                     &
+                thften   = rthften_p  , cu_act_flag = cu_act_flag ,                     &
+                f_qc     = f_qc       , f_qi        = f_qi        ,                     &
+                rthcuten = rthcuten_p , rqvcuten    = rqvcuten_p  ,                     &
+                rqccuten = rqccuten_p , rqicuten    = rqicuten_p  ,                     &
+                rucuten  = rucuten_p  , rvcuten     = rvcuten_p   ,                     &
+                grav     = gravity    , xlf         = xlf         ,                     &
+                xls      = xls        , xlv         = xlv         ,                     &
+                rd       = R_d        , rv          = R_v         ,                     &
+                cp       = cp         ,                                                 &
+                errmsg   = errmsg     , errflg      = errflg      ,                     &
+                ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde , &
+                ims = ims , ime = ime , jms = jms , jme = jme , kms = kds , kme = kme , &
+                its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte   &
+                                 )
+       enddo
        call mpas_timer_stop('cu_ntiedtke')
 
     case default
@@ -616,7 +624,7 @@
 
 !copy instantaneous and accumulated precipitation, convective tendencies, and "other" arrays
 !specific to convection parameterization back to the dynamics grid:
- call convection_to_MPAS(configs,diag_physics,tend_physics,its,ite)
+ call convection_to_MPAS(configs,diag_physics,tend_physics,jts,jte)
 
 !call mpas_log_write('--- end subroutine driver_convection.')
 !call mpas_log_write('')
@@ -624,7 +632,7 @@
  end subroutine driver_convection
 
 !=================================================================================================================
- subroutine convection_from_MPAS(dt_dyn,configs,mesh,sfc_input,diag_physics,tend_physics,its,ite)
+ subroutine convection_from_MPAS(dt_dyn,configs,mesh,sfc_input,diag_physics,tend_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
@@ -634,7 +642,8 @@
  type(mpas_pool_type),intent(in):: diag_physics
  type(mpas_pool_type),intent(in):: tend_physics
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
  real(kind=RKIND),intent(in):: dt_dyn
 
 !local pointers:
@@ -669,14 +678,15 @@
  call mpas_pool_get_array(tend_physics,'rqicuten',rqicuten)
 
  do j = jts,jte
- do i = its,ite
-    raincv_p(i,j) = raincv(i)
-    pratec_p(i,j) = cuprec(i)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    raincv_p(i,j) = raincv(iCell)
+    pratec_p(i,j) = cuprec(iCell)
     do k = kts,kte
-       rthcuten_p(i,k,j) = rthcuten(k,i)
-       rqvcuten_p(i,k,j) = rqvcuten(k,i)
-       rqccuten_p(i,k,j) = rqccuten(k,i)
-       rqicuten_p(i,k,j) = rqicuten(k,i)
+       rthcuten_p(i,k,j) = rthcuten(k,iCell)
+       rqvcuten_p(i,k,j) = rqvcuten(k,iCell)
+       rqccuten_p(i,k,j) = rqccuten(k,iCell)
+       rqicuten_p(i,k,j) = rqicuten(k,iCell)
     enddo
  enddo
  enddo
@@ -717,37 +727,38 @@
        call mpas_pool_get_array(tend_physics,'rvcuten'   ,rvcuten   )
 
        do j = jts,jte
-       do i = its,ite
-          dx_p(i,j) = len_disp / meshDensity(i)**0.25
-          area_p(i,j)          = areaCell(i)
-          ht_p(i,j)            = zgrid(1,i)
-          xland_p(i,j)         = xland(i)
-          gsw_p(i,j)           = gsw(i)
-          hfx_p(i,j)           = hfx(i)
-          qfx_p(i,j)           = qfx(i)
-          kpbl_p(i,j)          = kpbl(i)
-          cubot_p(i,j)         = cubot(i)
-          cutop_p(i,j)         = cutop(i)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          dx_p(i,j) = len_disp / meshDensity(iCell)**0.25
+          area_p(i,j)          = areaCell(iCell)
+          ht_p(i,j)            = zgrid(1,iCell)
+          xland_p(i,j)         = xland(iCell)
+          gsw_p(i,j)           = gsw(iCell)
+          hfx_p(i,j)           = hfx(iCell)
+          qfx_p(i,j)           = qfx(iCell)
+          kpbl_p(i,j)          = kpbl(iCell)
+          cubot_p(i,j)         = cubot(iCell)
+          cutop_p(i,j)         = cutop(iCell)
 
-          xmb_total_p(i,j)     = xmb_total(i)
-          xmb_shallow_p(i,j)   = xmb_shallow(i)
+          xmb_total_p(i,j)     = xmb_total(iCell)
+          xmb_shallow_p(i,j)   = xmb_shallow(iCell)
 
-          k22_shallow_p(i,j)   = k22_shallow(i)
-          kbcon_shallow_p(i,j) = kbcon_shallow(i)
-          ktop_shallow_p(i,j)  = ktop_shallow(i)
-          ktop_deep_p(i,j)     = ktop_deep(i)
+          k22_shallow_p(i,j)   = k22_shallow(iCell)
+          kbcon_shallow_p(i,j) = kbcon_shallow(iCell)
+          ktop_shallow_p(i,j)  = ktop_shallow(iCell)
+          ktop_deep_p(i,j)     = ktop_deep(iCell)
 
           do k = kts,kte
-             qccu_p(i,k,j)      = qc_cu(k,i)
-             qicu_p(i,k,j)      = qi_cu(k,i)
+             qccu_p(i,k,j)      = qc_cu(k,iCell)
+             qicu_p(i,k,j)      = qi_cu(k,iCell)
 
-             rthblten_p(i,k,j)  = rthblten(k,i)
-             rthdynten_p(i,k,j) = rthdynten(k,i)
-             rthraten_p(i,k,j)  = rthratenlw(k,i) + rthratensw(k,i)
-             rqvblten_p(i,k,j)  = rqvblten(k,i)
-             rqvdynten_p(i,k,j) = rqvdynten(k,i)
-             rucuten_p(i,k,j)   = rucuten(k,i)
-             rvcuten_p(i,k,j)   = rvcuten(k,i)
+             rthblten_p(i,k,j)  = rthblten(k,iCell)
+             rthdynten_p(i,k,j) = rthdynten(k,iCell)
+             rthraten_p(i,k,j)  = rthratenlw(k,iCell) + rthratensw(k,iCell)
+             rqvblten_p(i,k,j)  = rqvblten(k,iCell)
+             rqvdynten_p(i,k,j) = rqvdynten(k,iCell)
+             rucuten_p(i,k,j)   = rucuten(k,iCell)
+             rvcuten_p(i,k,j)   = rvcuten(k,iCell)
           enddo
        enddo
        enddo
@@ -767,25 +778,26 @@
        call mpas_pool_get_array(tend_physics,'rqscuten',rqscuten)
 
        do j = jts,jte
-       do i = its,ite
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
           !area of grid-cell:       
-          dx_p(i,j)    = len_disp / meshDensity(i)**0.25
-          area_p(i,j)  = areaCell(i)
-          cubot_p(i,j) = cubot(i)
-          cutop_p(i,j) = cutop(i)
+          dx_p(i,j)    = len_disp / meshDensity(iCell)**0.25
+          area_p(i,j)  = areaCell(iCell)
+          cubot_p(i,j) = cubot(iCell)
+          cutop_p(i,j) = cutop(iCell)
 
           do k = kts,kte
-             rqrcuten_p(i,k,j) = rqrcuten(k,i)
-             rqscuten_p(i,k,j) = rqscuten(k,i)
+             rqrcuten_p(i,k,j) = rqrcuten(k,iCell)
+             rqscuten_p(i,k,j) = rqscuten(k,iCell)
           enddo
 
           !decreases the characteristic time period that convection remains active. When nca_p
           !becomes less than the convective timestep, convective tendencies and precipitation
           !are reset to zero (note that this is also done in subroutine kf_eta_cps).
-          nca_p(i,j) = nca(i)
+          nca_p(i,j) = nca(iCell)
 
           do k = kts,kte
-             w0avg_p(i,k,j) = w0avg(k,i)
+             w0avg_p(i,k,j) = w0avg(k,iCell)
           enddo
        enddo
        enddo
@@ -801,16 +813,18 @@
        call mpas_pool_get_array(tend_physics,'rvcuten'  ,rvcuten  )
 
        do j = jts,jte
-       do i = its,ite
-          xland_p(i,j) = xland(i)
-          hfx_p(i,j)   = hfx(i)
-          qfx_p(i,j)   = qfx(i)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          xland_p(i,j) = xland(iCell)
+          hfx_p(i,j)   = hfx(iCell)
+          qfx_p(i,j)   = qfx(iCell)
        enddo
 
        do k = kts,kte
-       do i = its,ite
-          rucuten_p(i,k,j) = rucuten(k,i)
-          rvcuten_p(i,k,j) = rvcuten(k,i)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          rucuten_p(i,k,j) = rucuten(k,iCell)
+          rvcuten_p(i,k,j) = rvcuten(k,iCell)
        enddo
        enddo
        enddo
@@ -820,9 +834,10 @@
           case ("cu_tiedtke")
              do j = jts,jte
              do k = kts,kte
-             do i = its,ite
-                rqvdynblten_p(i,k,j) = rqvblten(k,i) 
-                rqvdynten_p(i,k,j)   = rqvdynten(k,i)
+             do i = its,ite_blk(j)
+                iCell = i + (j-1)*ime
+                rqvdynblten_p(i,k,j) = rqvblten(k,iCell) 
+                rqvdynten_p(i,k,j)   = rqvdynten(k,iCell)
              enddo
              enddo
              enddo
@@ -839,15 +854,17 @@
              call mpas_pool_get_array(tend_physics,'rthratensw',rthratensw)
              
              do j = jts,jte
-             do i = its,ite
-                dx_p(i,j) = len_disp / meshDensity(i)**0.25
+             do i = its,ite_blk(j)
+                iCell = i + (j-1)*ime
+                dx_p(i,j) = len_disp / meshDensity(iCell)**0.25
              enddo
 
              do k = kts,kte
-             do i = its,ite
-                rqvften_p(i,k,j) = rqvdynten(k,i) + rqvblten(k,i)
-                rthften_p(i,k,j) = (rthdynten(k,i) + rthblten(k,i) &
-                                 + rthratenlw(k,i) + rthratensw(k,i)) * pi_p(i,k,j) 
+             do i = its,ite_blk(j)
+                iCell = i + (j-1)*ime
+                rqvften_p(i,k,j) = rqvdynten(k,iCell) + rqvblten(k,iCell)
+                rthften_p(i,k,j) = (rthdynten(k,iCell) + rthblten(k,iCell) &
+                                 + rthratenlw(k,iCell) + rthratensw(k,iCell)) * pi_p(i,k,j) 
              enddo
              enddo
              enddo
@@ -863,12 +880,13 @@
  end subroutine convection_from_MPAS
 
 !=================================================================================================================
- subroutine convection_to_MPAS(configs,diag_physics,tend_physics,its,ite)
+ subroutine convection_to_MPAS(configs,diag_physics,tend_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
  type(mpas_pool_type),intent(in):: configs
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !inout arguments:
  type(mpas_pool_type),intent(inout):: diag_physics
@@ -900,14 +918,15 @@
  call mpas_pool_get_array(tend_physics,'rqicuten',rqicuten)
 
  do j = jts,jte
- do i = its,ite
-    raincv(i) = raincv_p(i,j)
-    cuprec(i) = pratec_p(i,j)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    raincv(iCell) = raincv_p(i,j)
+    cuprec(iCell) = pratec_p(i,j)
     do k = kts, kte
-       rthcuten(k,i) = rthcuten_p(i,k,j)
-       rqvcuten(k,i) = rqvcuten_p(i,k,j)
-       rqccuten(k,i) = rqccuten_p(i,k,j)
-       rqicuten(k,i) = rqicuten_p(i,k,j)
+       rthcuten(k,iCell) = rthcuten_p(i,k,j)
+       rqvcuten(k,iCell) = rqvcuten_p(i,k,j)
+       rqccuten(k,iCell) = rqccuten_p(i,k,j)
+       rqicuten(k,iCell) = rqicuten_p(i,k,j)
     enddo
  enddo
  enddo
@@ -930,21 +949,22 @@
        call mpas_pool_get_array(tend_physics,'rvcuten',rvcuten)
 
        do j = jts,jte
-       do i = its,ite
-          cubot(i)         = cubot_p(i,j)
-          cutop(i)         = cutop_p(i,j)
-          xmb_total(i)     = xmb_total_p(i,j)
-          xmb_shallow(i)   = xmb_shallow_p(i,j)
-          k22_shallow(i)   = k22_shallow_p(i,j)
-          kbcon_shallow(i) = kbcon_shallow_p(i,j)
-          ktop_shallow(i)  = ktop_shallow_p(i,j)
-          ktop_deep(i)     = ktop_deep_p(i,j)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          cubot(iCell)         = cubot_p(i,j)
+          cutop(iCell)         = cutop_p(i,j)
+          xmb_total(iCell)     = xmb_total_p(i,j)
+          xmb_shallow(iCell)   = xmb_shallow_p(i,j)
+          k22_shallow(iCell)   = k22_shallow_p(i,j)
+          kbcon_shallow(iCell) = kbcon_shallow_p(i,j)
+          ktop_shallow(iCell)  = ktop_shallow_p(i,j)
+          ktop_deep(iCell)     = ktop_deep_p(i,j)
 
           do k = kts,kte
-             qc_cu(k,i)    = qccu_p(i,k,j)
-             qi_cu(k,i)    = qicu_p(i,k,j)
-             rucuten(k,i)  = rucuten_p(i,k,j)
-             rvcuten(k,i)  = rvcuten_p(i,k,j)
+             qc_cu(k,iCell)    = qccu_p(i,k,j)
+             qi_cu(k,iCell)    = qicu_p(i,k,j)
+             rucuten(k,iCell)  = rucuten_p(i,k,j)
+             rvcuten(k,iCell)  = rvcuten_p(i,k,j)
           enddo
        enddo
        enddo
@@ -959,14 +979,15 @@
        call mpas_pool_get_array(tend_physics,'rqscuten',rqscuten)
 
        do j = jts,jte
-       do i = its,ite
-          cubot(i) = cubot_p(i,j)
-          cutop(i) = cutop_p(i,j)
-          nca(i)   = nca_p(i,j)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          cubot(iCell) = cubot_p(i,j)
+          cutop(iCell) = cutop_p(i,j)
+          nca(iCell)   = nca_p(i,j)
           do k = kts, kte
-             w0avg(k,i)    = w0avg_p(i,k,j)
-             rqrcuten(k,i) = rqrcuten_p(i,k,j)
-             rqscuten(k,i) = rqscuten_p(i,k,j)
+             w0avg(k,iCell)    = w0avg_p(i,k,j)
+             rqrcuten(k,iCell) = rqrcuten_p(i,k,j)
+             rqscuten(k,iCell) = rqscuten_p(i,k,j)
           enddo                          
        enddo
        enddo
@@ -977,9 +998,10 @@
 
        do j = jts,jte
        do k = kts,kte
-       do i = its,ite
-          rucuten(k,i) = rucuten_p(i,k,j)
-          rvcuten(k,i) = rvcuten_p(i,k,j)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          rucuten(k,iCell) = rucuten_p(i,k,j)
+          rvcuten(k,iCell) = rvcuten_p(i,k,j)
        enddo
        enddo
        enddo

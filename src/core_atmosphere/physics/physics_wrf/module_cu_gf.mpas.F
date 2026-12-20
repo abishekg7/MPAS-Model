@@ -181,7 +181,7 @@ CONTAINS
 !in-cloud cloud water and cloud ice mixing ratios:
  if(present(gdc)) then
     do j = jts, jte
-       do k = jts, kte
+       do k = kts, kte
           do i = its, ite
              gdc(i,k,j) = 0.
           enddo
@@ -190,7 +190,7 @@ CONTAINS
  endif
  if(present(gdc2)) then
     do j = jts, jte
-       do k = jts, kte
+       do k = kts, kte
           do i = its, ite
              gdc2(i,k,j) = 0.
           enddo

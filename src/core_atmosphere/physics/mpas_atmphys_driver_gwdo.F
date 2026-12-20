@@ -282,7 +282,7 @@
  end subroutine deallocate_gwdo
 
 !=================================================================================================================
- subroutine gwdo_from_MPAS(configs,mesh,sfc_input,ngw_input,diag_physics,tend_physics,its,ite)
+ subroutine gwdo_from_MPAS(configs,mesh,sfc_input,ngw_input,diag_physics,tend_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
@@ -293,7 +293,8 @@
  type(mpas_pool_type),intent(in):: diag_physics
  type(mpas_pool_type),intent(in):: tend_physics
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !local variables:
  integer:: i,k,j
@@ -348,17 +349,18 @@
       call mpas_pool_get_array(sfc_input,'ol3'  ,ol3  )
       call mpas_pool_get_array(sfc_input,'ol4'  ,ol4  )
       do j = jts,jte
-      do i = its,ite
-         var2d_p(i,j) = var2d(i)
-         con_p(i,j)   = con(i)
-         oa1_p(i,j)   = oa1(i)
-         oa2_p(i,j)   = oa2(i)
-         oa3_p(i,j)   = oa3(i)
-         oa4_p(i,j)   = oa4(i)
-         ol1_p(i,j)   = ol1(i)
-         ol2_p(i,j)   = ol2(i)
-         ol3_p(i,j)   = ol3(i)
-         ol4_p(i,j)   = ol4(i)
+      do i = its,ite_blk(j)
+         iCell = i + (j-1)*ime
+         var2d_p(i,j) = var2d(iCell)
+         con_p(i,j)   = con(iCell)
+         oa1_p(i,j)   = oa1(iCell)
+         oa2_p(i,j)   = oa2(iCell)
+         oa3_p(i,j)   = oa3(iCell)
+         oa4_p(i,j)   = oa4(iCell)
+         ol1_p(i,j)   = ol1(iCell)
+         ol2_p(i,j)   = ol2(iCell)
+         ol3_p(i,j)   = ol3(iCell)
+         ol4_p(i,j)   = ol4(iCell)
       enddo
       enddo
 
@@ -387,30 +389,31 @@
       call mpas_pool_get_array(diag_physics,'br'  ,br1    )
       call mpas_pool_get_array(sfc_input,'xland'  ,xland  )
       do j = jts,jte
-      do i = its,ite
-         var2dls_p(i,j) = var2dls(i)
-         conls_p(i,j)   = conls(i)
-         oa1ls_p(i,j)   = oa1ls(i)
-         oa2ls_p(i,j)   = oa2ls(i)
-         oa3ls_p(i,j)   = oa3ls(i)
-         oa4ls_p(i,j)   = oa4ls(i)
-         ol1ls_p(i,j)   = ol1ls(i)
-         ol2ls_p(i,j)   = ol2ls(i)
-         ol3ls_p(i,j)   = ol3ls(i)
-         ol4ls_p(i,j)   = ol4ls(i)
-         var2dss_p(i,j) = var2dss(i)
-         conss_p(i,j)   = conss(i)
-         oa1ss_p(i,j)   = oa1ss(i)
-         oa2ss_p(i,j)   = oa2ss(i)
-         oa3ss_p(i,j)   = oa3ss(i)
-         oa4ss_p(i,j)   = oa4ss(i)
-         ol1ss_p(i,j)   = ol1ss(i)
-         ol2ss_p(i,j)   = ol2ss(i)
-         ol3ss_p(i,j)   = ol3ss(i)
-         ol4ss_p(i,j)   = ol4ss(i)
-         hpbl_p(i,j)    = hpbl(i)
-         br_p(i,j)      = br1(i)
-         xland_p(i,j)   = xland(i)
+      do i = its,ite_blk(j)
+         iCell = i + (j-1)*ime
+         var2dls_p(i,j) = var2dls(iCell)
+         conls_p(i,j)   = conls(iCell)
+         oa1ls_p(i,j)   = oa1ls(iCell)
+         oa2ls_p(i,j)   = oa2ls(iCell)
+         oa3ls_p(i,j)   = oa3ls(iCell)
+         oa4ls_p(i,j)   = oa4ls(iCell)
+         ol1ls_p(i,j)   = ol1ls(iCell)
+         ol2ls_p(i,j)   = ol2ls(iCell)
+         ol3ls_p(i,j)   = ol3ls(iCell)
+         ol4ls_p(i,j)   = ol4ls(iCell)
+         var2dss_p(i,j) = var2dss(iCell)
+         conss_p(i,j)   = conss(iCell)
+         oa1ss_p(i,j)   = oa1ss(iCell)
+         oa2ss_p(i,j)   = oa2ss(iCell)
+         oa3ss_p(i,j)   = oa3ss(iCell)
+         oa4ss_p(i,j)   = oa4ss(iCell)
+         ol1ss_p(i,j)   = ol1ss(iCell)
+         ol2ss_p(i,j)   = ol2ss(iCell)
+         ol3ss_p(i,j)   = ol3ss(iCell)
+         ol4ss_p(i,j)   = ol4ss(iCell)
+         hpbl_p(i,j)    = hpbl(iCell)
+         br_p(i,j)      = br1(iCell)
+         xland_p(i,j)   = xland(iCell)
       enddo
       enddo
       if (ugwp_diags) then
@@ -431,28 +434,30 @@
          call mpas_pool_get_array(diag_physics,'dtaux3d_fd' ,dtaux3d_fd )
          call mpas_pool_get_array(diag_physics,'dtauy3d_fd' ,dtauy3d_fd )
          do j = jts,jte
-         do i = its,ite
-            dusfc_ls_p(i,j) = dusfc_ls(i)
-            dvsfc_ls_p(i,j) = dvsfc_ls(i)
-            dusfc_bl_p(i,j) = dusfc_bl(i)
-            dvsfc_bl_p(i,j) = dvsfc_bl(i)
-            dusfc_ss_p(i,j) = dusfc_ss(i)
-            dvsfc_ss_p(i,j) = dvsfc_ss(i)
-            dusfc_fd_p(i,j) = dusfc_fd(i)
-            dvsfc_fd_p(i,j) = dvsfc_fd(i)
+         do i = its,ite_blk(j)
+            iCell = i + (j-1)*ime
+            dusfc_ls_p(i,j) = dusfc_ls(iCell)
+            dvsfc_ls_p(i,j) = dvsfc_ls(iCell)
+            dusfc_bl_p(i,j) = dusfc_bl(iCell)
+            dvsfc_bl_p(i,j) = dvsfc_bl(iCell)
+            dusfc_ss_p(i,j) = dusfc_ss(iCell)
+            dvsfc_ss_p(i,j) = dvsfc_ss(iCell)
+            dusfc_fd_p(i,j) = dusfc_fd(iCell)
+            dvsfc_fd_p(i,j) = dvsfc_fd(iCell)
          enddo
          enddo
          do j = jts,jte
          do k = kts,kte
-         do i = its,ite
-            dtaux3d_ls_p(i,k,j) = dtaux3d_ls(k,i)
-            dtauy3d_ls_p(i,k,j) = dtauy3d_ls(k,i)
-            dtaux3d_bl_p(i,k,j) = dtaux3d_bl(k,i)
-            dtauy3d_bl_p(i,k,j) = dtauy3d_bl(k,i)
-            dtaux3d_ss_p(i,k,j) = dtaux3d_ss(k,i)
-            dtauy3d_ss_p(i,k,j) = dtauy3d_ss(k,i)
-            dtaux3d_fd_p(i,k,j) = dtaux3d_fd(k,i)
-            dtauy3d_fd_p(i,k,j) = dtauy3d_fd(k,i)
+         do i = its,ite_blk(j)
+            iCell = i + (j-1)*ime
+            dtaux3d_ls_p(i,k,j) = dtaux3d_ls(k,iCell)
+            dtauy3d_ls_p(i,k,j) = dtauy3d_ls(k,iCell)
+            dtaux3d_bl_p(i,k,j) = dtaux3d_bl(k,iCell)
+            dtauy3d_bl_p(i,k,j) = dtauy3d_bl(k,iCell)
+            dtaux3d_ss_p(i,k,j) = dtaux3d_ss(k,iCell)
+            dtauy3d_ss_p(i,k,j) = dtauy3d_ss(k,iCell)
+            dtaux3d_fd_p(i,k,j) = dtaux3d_fd(k,iCell)
+            dtauy3d_fd_p(i,k,j) = dtauy3d_fd(k,iCell)
          enddo
          enddo
          enddo
@@ -463,10 +468,11 @@
          call mpas_pool_get_array(diag_physics,'dtdt_ngw',dtdt_ngw)
          do j = jts,jte
          do k = kts,kte
-         do i = its,ite
-            dudt_ngw_p(i,k,j) = dudt_ngw(k,i)
-            dvdt_ngw_p(i,k,j) = dvdt_ngw(k,i)
-            dtdt_ngw_p(i,k,j) = dtdt_ngw(k,i)
+         do i = its,ite_blk(j)
+            iCell = i + (j-1)*ime
+            dudt_ngw_p(i,k,j) = dudt_ngw(k,iCell)
+            dvdt_ngw_p(i,k,j) = dvdt_ngw(k,iCell)
+            dtdt_ngw_p(i,k,j) = dtdt_ngw(k,iCell)
          enddo
          enddo
          enddo
@@ -482,12 +488,13 @@
          call mpas_pool_get_array(ngw_input,'ddy_j1tau', ddy_j1tau)
          call mpas_pool_get_array(ngw_input,'ddy_j2tau', ddy_j2tau)
          do j = jts,jte
-         do i = its,ite
-            xlat_p(i,j) = latCell(i)*rad2deg   ! latitude in degrees
-            jindx1_tau_p(i,j) = jindx1_tau(i)
-            jindx2_tau_p(i,j) = jindx2_tau(i)
-            ddy_j1tau_p(i,j)  = ddy_j1tau(i)
-            ddy_j2tau_p(i,j)  = ddy_j2tau(i)
+         do i = its,ite_blk(j)
+            iCell = i + (j-1)*ime
+            xlat_p(i,j) = latCell(iCell)*rad2deg   ! latitude in degrees
+            jindx1_tau_p(i,j) = jindx1_tau(iCell)
+            jindx2_tau_p(i,j) = jindx2_tau(iCell)
+            ddy_j1tau_p(i,j)  = ddy_j1tau(iCell)
+            ddy_j2tau_p(i,j)  = ddy_j2tau(iCell)
          enddo
          enddo
          ! Treat rain rates conditionally
@@ -495,8 +502,9 @@
             raincv_p(:,:) = 0._RKIND
          else
             do j = jts,jte
-            do i = its,ite
-               raincv_p(i,j) = raincv(i)
+            do i = its,ite_blk(j)
+               iCell = i + (j-1)*ime
+               raincv_p(i,j) = raincv(iCell)
             enddo
             enddo
          endif
@@ -504,8 +512,9 @@
             rainncv_p(:,:) = 0._RKIND
          else
             do j = jts,jte
-            do i = its,ite
-               rainncv_p(i,j) = rainncv(i)
+            do i = its,ite_blk(j)
+               iCell = i + (j-1)*ime
+               rainncv_p(i,j) = rainncv(iCell)
             enddo
             enddo
          endif
@@ -527,24 +536,26 @@
  call mpas_pool_get_array(tend_physics,'rthblten',rthblten)
 
  do j = jts,jte
- do i = its,ite
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
     sina_p(i,j)  = 0._RKIND
     cosa_p(i,j)  = 1._RKIND
-    dx_p(i,j) = len_disp / meshDensity(i)**0.25
-    kpbl_p(i,j)   = kpbl(i)
-    dusfcg_p(i,j) = dusfcg(i)
-    dvsfcg_p(i,j) = dvsfcg(i)
+    dx_p(i,j) = len_disp / meshDensity(iCell)**0.25
+    kpbl_p(i,j)   = kpbl(iCell)
+    dusfcg_p(i,j) = dusfcg(iCell)
+    dvsfcg_p(i,j) = dvsfcg(iCell)
  enddo
  enddo
 
  do j = jts,jte
  do k = kts,kte
- do i = its,ite
-    dtaux3d_p(i,k,j) = dtaux3d(k,i)
-    dtauy3d_p(i,k,j) = dtauy3d(k,i)
-    rublten_p(i,k,j) = rublten(k,i)
-    rvblten_p(i,k,j) = rvblten(k,i)
-    rthblten_p(i,k,j) = rthblten(k,i)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    dtaux3d_p(i,k,j) = dtaux3d(k,iCell)
+    dtauy3d_p(i,k,j) = dtauy3d(k,iCell)
+    rublten_p(i,k,j) = rublten(k,iCell)
+    rvblten_p(i,k,j) = rvblten(k,iCell)
+    rthblten_p(i,k,j) = rthblten(k,iCell)
  enddo
  enddo
  enddo
@@ -552,11 +563,12 @@
  end subroutine gwdo_from_MPAS
  
 !=================================================================================================================
- subroutine gwdo_to_MPAS(configs,diag_physics,tend_physics,its,ite)
+ subroutine gwdo_to_MPAS(configs,diag_physics,tend_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
  type(mpas_pool_type),intent(in):: configs
 
 !inout arguments:
@@ -620,28 +632,30 @@
          call mpas_pool_get_array(diag_physics,'dtaux3d_fd' ,dtaux3d_fd )
          call mpas_pool_get_array(diag_physics,'dtauy3d_fd' ,dtauy3d_fd )
          do j = jts,jte
-         do i = its,ite
-            dusfc_ls(i) = dusfc_ls_p(i,j)
-            dvsfc_ls(i) = dvsfc_ls_p(i,j)
-            dusfc_bl(i) = dusfc_bl_p(i,j)
-            dvsfc_bl(i) = dvsfc_bl_p(i,j)
-            dusfc_ss(i) = dusfc_ss_p(i,j)
-            dvsfc_ss(i) = dvsfc_ss_p(i,j)
-            dusfc_fd(i) = dusfc_fd_p(i,j)
-            dvsfc_fd(i) = dvsfc_fd_p(i,j)
+         do i = its,ite_blk(j)
+            iCell = i + (j-1)*ime
+            dusfc_ls(iCell) = dusfc_ls_p(i,j)
+            dvsfc_ls(iCell) = dvsfc_ls_p(i,j)
+            dusfc_bl(iCell) = dusfc_bl_p(i,j)
+            dvsfc_bl(iCell) = dvsfc_bl_p(i,j)
+            dusfc_ss(iCell) = dusfc_ss_p(i,j)
+            dvsfc_ss(iCell) = dvsfc_ss_p(i,j)
+            dusfc_fd(iCell) = dusfc_fd_p(i,j)
+            dvsfc_fd(iCell) = dvsfc_fd_p(i,j)
          enddo
          enddo
          do j = jts,jte
          do k = kts,kte
-         do i = its,ite
-            dtaux3d_ls(k,i) = dtaux3d_ls_p(i,k,j)
-            dtauy3d_ls(k,i) = dtauy3d_ls_p(i,k,j)
-            dtaux3d_bl(k,i) = dtaux3d_bl_p(i,k,j)
-            dtauy3d_bl(k,i) = dtauy3d_bl_p(i,k,j)
-            dtaux3d_ss(k,i) = dtaux3d_ss_p(i,k,j)
-            dtauy3d_ss(k,i) = dtauy3d_ss_p(i,k,j)
-            dtaux3d_fd(k,i) = dtaux3d_fd_p(i,k,j)
-            dtauy3d_fd(k,i) = dtauy3d_fd_p(i,k,j)
+         do i = its,ite_blk(j)
+            iCell = i + (j-1)*ime
+            dtaux3d_ls(k,iCell) = dtaux3d_ls_p(i,k,j)
+            dtauy3d_ls(k,iCell) = dtauy3d_ls_p(i,k,j)
+            dtaux3d_bl(k,iCell) = dtaux3d_bl_p(i,k,j)
+            dtauy3d_bl(k,iCell) = dtauy3d_bl_p(i,k,j)
+            dtaux3d_ss(k,iCell) = dtaux3d_ss_p(i,k,j)
+            dtauy3d_ss(k,iCell) = dtauy3d_ss_p(i,k,j)
+            dtaux3d_fd(k,iCell) = dtaux3d_fd_p(i,k,j)
+            dtauy3d_fd(k,iCell) = dtauy3d_fd_p(i,k,j)
          enddo
          enddo
          enddo
@@ -651,10 +665,11 @@
             call mpas_pool_get_array(diag_physics,'dtdt_ngw' ,dtdt_ngw )
             do j = jts,jte
             do k = kts,kte
-            do i = its,ite
-               dudt_ngw(k,i) = dudt_ngw_p(i,k,j)
-               dvdt_ngw(k,i) = dvdt_ngw_p(i,k,j)
-               dtdt_ngw(k,i) = dtdt_ngw_p(i,k,j)
+            do i = its,ite_blk(j)
+               iCell = i + (j-1)*ime
+               dudt_ngw(k,iCell) = dudt_ngw_p(i,k,j)
+               dvdt_ngw(k,iCell) = dvdt_ngw_p(i,k,j)
+               dtdt_ngw(k,iCell) = dtdt_ngw_p(i,k,j)
             enddo
             enddo
             enddo
@@ -666,22 +681,24 @@
  end select gwdo_select
 
  do j = jts,jte
- do i = its,ite
-    dusfcg(i) = dusfcg_p(i,j) 
-    dvsfcg(i) = dvsfcg_p(i,j)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    dusfcg(iCell) = dusfcg_p(i,j) 
+    dvsfcg(iCell) = dvsfcg_p(i,j)
  enddo
  enddo
 
  do j = jts,jte
  do k = kts,kte
- do i = its,ite
-    dtaux3d(k,i)  = dtaux3d_p(i,k,j)
-    dtauy3d(k,i)  = dtauy3d_p(i,k,j)
-    rubldiff(k,i) = rublten_p(i,k,j)-rublten(k,i)
-    rvbldiff(k,i) = rvblten_p(i,k,j)-rvblten(k,i) 
-    rublten(k,i)  = rublten_p(i,k,j)
-    rvblten(k,i)  = rvblten_p(i,k,j)
-    rthblten(k,i) = rthblten_p(i,k,j)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    dtaux3d(k,iCell)  = dtaux3d_p(i,k,j)
+    dtauy3d(k,iCell)  = dtauy3d_p(i,k,j)
+    rubldiff(k,iCell) = rublten_p(i,k,j)-rublten(k,iCell)
+    rvbldiff(k,iCell) = rvblten_p(i,k,j)-rvblten(k,iCell) 
+    rublten(k,iCell)  = rublten_p(i,k,j)
+    rvblten(k,iCell)  = rvblten_p(i,k,j)
+    rthblten(k,iCell) = rthblten_p(i,k,j)
  enddo
  enddo
  enddo
@@ -689,7 +706,7 @@
  end subroutine gwdo_to_MPAS
  
 !=================================================================================================================
- subroutine driver_gwdo(itimestep,configs,mesh,sfc_input,ngw_input,diag_physics,tend_physics,its,ite)
+ subroutine driver_gwdo(itimestep,configs,mesh,sfc_input,ngw_input,diag_physics,tend_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
@@ -697,7 +714,9 @@
  type(mpas_pool_type),intent(in):: mesh
  type(mpas_pool_type),intent(in):: sfc_input
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
+ integer:: jb      !block of the physics grid passed to the parameterization.
  integer,intent(in):: itimestep
 
 !inout arguments:
@@ -752,72 +771,76 @@
 
 
 !copy MPAS arrays to local arrays:
- call gwdo_from_MPAS(configs,mesh,sfc_input,ngw_input,diag_physics,tend_physics,its,ite)
+ call gwdo_from_MPAS(configs,mesh,sfc_input,ngw_input,diag_physics,tend_physics,jts,jte)
 
  gwdo_select: select case (trim(gwdo_scheme))
 
     case("bl_ysu_gwdo")
        call mpas_timer_start('bl_gwdo')
-       call gwdo ( &
-                  p3d       = pres_hydd_p , p3di      = pres2_hydd_p , pi3d    = pi_p      , &
-                  u3d       = u_p         , v3d       = v_p          , t3d     = t_p       , & 
-                  qv3d      = qv_p        , z         = zmid_p       , rublten = rublten_p , &
-                  rvblten   = rvblten_p   , dtaux3d   = dtaux3d_p    , dtauy3d = dtauy3d_p , &
-                  dusfcg    = dusfcg_p    , dvsfcg    = dvsfcg_p     , kpbl2d  = kpbl_p    , &
-                  itimestep = itimestep   , dt        = dt_pbl       , dx      = dx_p      , & 
-                  cp        = cp          , g         = gravity      , rd      = R_d       , & 
-                  rv        = R_v         , ep1       = ep_1         , pi      = pii       , & 
-                  var2d     = var2d_p     , oc12d     = con_p        , oa2d1   = oa1_p     , & 
-                  oa2d2     = oa2_p       , oa2d3     = oa3_p        , oa2d4   = oa4_p     , &
-                  ol2d1     = ol1_p       , ol2d2     = ol2_p        , ol2d3   = ol3_p     , & 
-                  ol2d4     = ol4_p       , sina      = sina_p       , cosa    = cosa_p    , &
-                  errmsg    = errmsg      , errflg    = errflg       ,                       &
-                  ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,    &
-                  ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,    &
-                  its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte      &
-                 )
+       do jb = jts,jte
+          call gwdo ( &
+                     p3d       = pres_hydd_p , p3di      = pres2_hydd_p , pi3d    = pi_p      , &
+                     u3d       = u_p         , v3d       = v_p          , t3d     = t_p       , & 
+                     qv3d      = qv_p        , z         = zmid_p       , rublten = rublten_p , &
+                     rvblten   = rvblten_p   , dtaux3d   = dtaux3d_p    , dtauy3d = dtauy3d_p , &
+                     dusfcg    = dusfcg_p    , dvsfcg    = dvsfcg_p     , kpbl2d  = kpbl_p    , &
+                     itimestep = itimestep   , dt        = dt_pbl       , dx      = dx_p      , & 
+                     cp        = cp          , g         = gravity      , rd      = R_d       , & 
+                     rv        = R_v         , ep1       = ep_1         , pi      = pii       , & 
+                     var2d     = var2d_p     , oc12d     = con_p        , oa2d1   = oa1_p     , & 
+                     oa2d2     = oa2_p       , oa2d3     = oa3_p        , oa2d4   = oa4_p     , &
+                     ol2d1     = ol1_p       , ol2d2     = ol2_p        , ol2d3   = ol3_p     , & 
+                     ol2d4     = ol4_p       , sina      = sina_p       , cosa    = cosa_p    , &
+                     errmsg    = errmsg      , errflg    = errflg       ,                       &
+                     ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,    &
+                     ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,    &
+                     its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte      &
+                    )
+       enddo
        call mpas_timer_stop('bl_gwdo')
 
     case("bl_ugwp_gwdo")
        call mpas_timer_start('bl_ugwp_gwdo')
-       call gwdo_ugwp ( & 
-                  p3d        = pres_hydd_p , p3di       = pres2_hydd_p, pi3d     = pi_p      ,  &
-                  u3d        = u_p         , v3d        = v_p         , t3d      = t_p       ,  &
-                  qv3d       = qv_p        , z          = zmid_p      , rublten  = rublten_p ,  &
-                  rvblten    = rvblten_p   , rthblten   = rthblten_p  ,                         &
-                  dtaux3d    = dtaux3d_p   , dtauy3d    = dtauy3d_p   ,                         &
-                  dusfcg     = dusfcg_p    , dvsfcg     = dvsfcg_p    , kpbl2d   = kpbl_p    ,  &
-                  itimestep  = itimestep   , dt         = dt_pbl      , dx       = dx_p      ,  &
-                  pblh       = hpbl_p      , br1        = br_p        , xland    = xland_p   ,  &
-                  cp         = cp          , g          = gravity     , rd       = R_d       ,  &
-                  rv         = R_v         , ep1        = ep_1        , pi       = pii       ,  &
-                  sina       = sina_p      , cosa       = cosa_p      , dz       = dz_p      ,  &
-                  var2dls    = var2dls_p   , oc12dls    = conls_p     , oa2d1ls  = oa1ls_p   ,  &
-                  oa2d2ls    = oa2ls_p     , oa2d3ls    = oa3ls_p     , oa2d4ls  = oa4ls_p   ,  &
-                  ol2d1ls    = ol1ls_p     , ol2d2ls    = ol2ls_p     , ol2d3ls  = ol3ls_p   ,  &
-                  ol2d4ls    = ol4ls_p     , var2dss    = var2dss_p   , oc12dss  = conss_p   ,  &
-                  oa2d1ss    = oa1ss_p     , oa2d2ss    = oa2ss_p     , oa2d3ss  = oa3ss_p   ,  &
-                  oa2d4ss    = oa4ss_p     , ol2d1ss    = ol1ss_p     , ol2d2ss  = ol2ss_p   ,  &
-                  ol2d3ss    = ol3ss_p     , ol2d4ss    = ol4ss_p     , zi       = z_p       ,  &
-                  dusfc_ls   = dusfc_ls_p  , dvsfc_ls   = dvsfc_ls_p  , dusfc_bl = dusfc_bl_p,  &
-                  dvsfc_bl   = dvsfc_bl_p  , dusfc_ss   = dusfc_ss_p  , dvsfc_ss = dvsfc_ss_p,  &
-                  dusfc_fd   = dusfc_fd_p  , dvsfc_fd   = dvsfc_fd_p  ,                         &
-                  dtaux3d_ls = dtaux3d_ls_p, dtauy3d_ls = dtauy3d_ls_p,                         &
-                  dtaux3d_bl = dtaux3d_bl_p, dtauy3d_bl = dtauy3d_bl_p,                         &
-                  dtaux3d_ss = dtaux3d_ss_p, dtauy3d_ss = dtauy3d_ss_p,                         &
-                  dtaux3d_fd = dtaux3d_fd_p, dtauy3d_fd = dtauy3d_fd_p,                         &
-                  alpha_fd   = alpha_fd,                                                        &
-                  ugwp_diags = ugwp_diags  , ngw_scheme = ngw_scheme  , xlatd    = xlat_p     , &
-                  jindx1_tau = jindx1_tau_p, jindx2_tau = jindx2_tau_p,                         &
-                  ddy_j1tau  = ddy_j1tau_p , ddy_j2tau  = ddy_j2tau_p , r_DoY    = curr_julday, &
-                  raincv     = raincv_p    , rainncv    = rainncv_p   , ntau_d1y = ntau_d1y   , &
-                  ntau_d2t   = ntau_d2t    , days_limb  = days_limb   , tau_limb = tau_limb   , &
-                  dudt_ngw   = dudt_ngw_p  , dvdt_ngw   = dvdt_ngw_p  , dtdt_ngw = dtdt_ngw_p , &
-                  errmsg     = errmsg      , errflg     = errflg      ,                         &
-                  ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,       &
-                  ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,       &
-                  its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte         &
-                 )
+       do jb = jts,jte
+          call gwdo_ugwp ( & 
+                     p3d        = pres_hydd_p , p3di       = pres2_hydd_p, pi3d     = pi_p      ,  &
+                     u3d        = u_p         , v3d        = v_p         , t3d      = t_p       ,  &
+                     qv3d       = qv_p        , z          = zmid_p      , rublten  = rublten_p ,  &
+                     rvblten    = rvblten_p   , rthblten   = rthblten_p  ,                         &
+                     dtaux3d    = dtaux3d_p   , dtauy3d    = dtauy3d_p   ,                         &
+                     dusfcg     = dusfcg_p    , dvsfcg     = dvsfcg_p    , kpbl2d   = kpbl_p    ,  &
+                     itimestep  = itimestep   , dt         = dt_pbl      , dx       = dx_p      ,  &
+                     pblh       = hpbl_p      , br1        = br_p        , xland    = xland_p   ,  &
+                     cp         = cp          , g          = gravity     , rd       = R_d       ,  &
+                     rv         = R_v         , ep1        = ep_1        , pi       = pii       ,  &
+                     sina       = sina_p      , cosa       = cosa_p      , dz       = dz_p      ,  &
+                     var2dls    = var2dls_p   , oc12dls    = conls_p     , oa2d1ls  = oa1ls_p   ,  &
+                     oa2d2ls    = oa2ls_p     , oa2d3ls    = oa3ls_p     , oa2d4ls  = oa4ls_p   ,  &
+                     ol2d1ls    = ol1ls_p     , ol2d2ls    = ol2ls_p     , ol2d3ls  = ol3ls_p   ,  &
+                     ol2d4ls    = ol4ls_p     , var2dss    = var2dss_p   , oc12dss  = conss_p   ,  &
+                     oa2d1ss    = oa1ss_p     , oa2d2ss    = oa2ss_p     , oa2d3ss  = oa3ss_p   ,  &
+                     oa2d4ss    = oa4ss_p     , ol2d1ss    = ol1ss_p     , ol2d2ss  = ol2ss_p   ,  &
+                     ol2d3ss    = ol3ss_p     , ol2d4ss    = ol4ss_p     , zi       = z_p       ,  &
+                     dusfc_ls   = dusfc_ls_p  , dvsfc_ls   = dvsfc_ls_p  , dusfc_bl = dusfc_bl_p,  &
+                     dvsfc_bl   = dvsfc_bl_p  , dusfc_ss   = dusfc_ss_p  , dvsfc_ss = dvsfc_ss_p,  &
+                     dusfc_fd   = dusfc_fd_p  , dvsfc_fd   = dvsfc_fd_p  ,                         &
+                     dtaux3d_ls = dtaux3d_ls_p, dtauy3d_ls = dtauy3d_ls_p,                         &
+                     dtaux3d_bl = dtaux3d_bl_p, dtauy3d_bl = dtauy3d_bl_p,                         &
+                     dtaux3d_ss = dtaux3d_ss_p, dtauy3d_ss = dtauy3d_ss_p,                         &
+                     dtaux3d_fd = dtaux3d_fd_p, dtauy3d_fd = dtauy3d_fd_p,                         &
+                     alpha_fd   = alpha_fd,                                                        &
+                     ugwp_diags = ugwp_diags  , ngw_scheme = ngw_scheme  , xlatd    = xlat_p     , &
+                     jindx1_tau = jindx1_tau_p, jindx2_tau = jindx2_tau_p,                         &
+                     ddy_j1tau  = ddy_j1tau_p , ddy_j2tau  = ddy_j2tau_p , r_DoY    = curr_julday, &
+                     raincv     = raincv_p    , rainncv    = rainncv_p   , ntau_d1y = ntau_d1y   , &
+                     ntau_d2t   = ntau_d2t    , days_limb  = days_limb   , tau_limb = tau_limb   , &
+                     dudt_ngw   = dudt_ngw_p  , dvdt_ngw   = dvdt_ngw_p  , dtdt_ngw = dtdt_ngw_p , &
+                     errmsg     = errmsg      , errflg     = errflg      ,                         &
+                     ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,       &
+                     ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,       &
+                     its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte         &
+                    )
+       enddo
        if (ngw_scheme) then
           if(allocated(days_limb)) deallocate(days_limb)
           if(allocated(tau_limb) ) deallocate(tau_limb )
@@ -829,7 +852,7 @@
  end select gwdo_select
 
 !copy local arrays to MPAS grid:
- call gwdo_to_MPAS(configs,diag_physics,tend_physics,its,ite)
+ call gwdo_to_MPAS(configs,diag_physics,tend_physics,jts,jte)
 
 !call mpas_log_write('--- end subroutine driver_gwdo.')
 !call mpas_log_write('')

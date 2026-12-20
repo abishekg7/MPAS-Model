@@ -153,6 +153,14 @@
  integer,public:: ids,ide,jds,jde,kds,kde
  integer,public:: ims,ime,jms,jme,kms,kme
  integer,public:: its,ite,jts,jte,kts,kte
+
+!the physics grid is blocked: the nCellsSolve owned cells are stored in jme blocks of at most nproma (= ime)
+!contiguous columns. cell iCell is stored at column i = iCell-(j-1)*ime of block j = (iCell-1)/ime+1, and
+!block j holds valid columns its:ite_blk(j) (only the last block can be partially filled). each OpenMP thread
+!works on a range of whole blocks (see physics_thread_blocks). with config_nproma = 0, ime = nCellsSolve and
+!jme = 1, which is the layout of the physics grid without blocking:
+ integer,public:: ncells_phys                          !number of owned cells (nCellsSolve).
+ integer,dimension(:),allocatable,public:: ite_blk     !last valid column of each block.
  integer,public:: iall
  integer,public:: n_microp
 
@@ -951,6 +959,23 @@
 !dummy subroutine that does not do anything.
 
  end subroutine atmphys_vars_init
+
+!=================================================================================================================
+ subroutine physics_thread_blocks(thread,nThreads,jbs,jbe)
+!=================================================================================================================
+!returns the range of blocks jbs:jbe of the physics grid processed by OpenMP thread thread (1:nThreads). the
+!blocks jms:jme are divided as evenly as possible; jbs > jbe for a thread that has no block.
+
+ integer,intent(in) :: thread,nThreads
+ integer,intent(out):: jbs,jbe
+
+ integer:: nblk
+
+ nblk = jme - jms + 1
+ jbs  = jms + ((thread-1)*nblk) / nThreads
+ jbe  = jms + (thread*nblk) / nThreads - 1
+
+ end subroutine physics_thread_blocks
 
 !=================================================================================================================
  end module mpas_atmphys_vars

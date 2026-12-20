@@ -138,7 +138,7 @@ subroutine calc_aerosol_rrtmg_sw(ht,dz8w,p,t3d,qv3d,aer_type,                   
              write(wrf_err_message,*) 'Expected gridded total AOD@550 nm, but it is not in the radiation driver'
              FATAL_ERROR(trim(wrf_err_message))
           end if
-          if (minval(aod5502d) .lt. 0) then
+          if (minval(aod5502d(its:ite,jts:jte)) .lt. 0) then
              FATAL_ERROR('AOD@550 must be positive. Negative value(s) found in auxinput')
           end if
 !         call mpas_log_write('--- aer_aod550_opt = $i: AOD@550 nm read from auxinput min = $r  max = $r', &
@@ -191,7 +191,7 @@ subroutine calc_aerosol_rrtmg_sw(ht,dz8w,p,t3d,qv3d,aer_type,                   
              FATAL_ERROR(trim(wrf_err_message))
           end if
           write( wrf_err_message, '("aer_angexp_opt=",I1,": Angstrom exponent read from auxinput (min=",F6.3," max=",F6.3,")")') &
-                                  aer_angexp_opt,minval(angexp2d),maxval(angexp2d)
+                                  aer_angexp_opt,minval(angexp2d(its:ite,jts:jte)),maxval(angexp2d(its:ite,jts:jte))
           WRITE_MESSAGE(trim(wrf_err_message))
           do j=jts,jte
              do i=its,ite
@@ -319,13 +319,13 @@ subroutine calc_aerosol_rrtmg_sw(ht,dz8w,p,t3d,qv3d,aer_type,                   
              write(wrf_err_message,*) 'Expected gridded aerosol single-scattering albedo, but it is not in the radiation driver'
              FATAL_ERROR(trim(wrf_err_message))
           end if
-          if ((minval(aerssa2d) .lt. 0) .or. (maxval(aerssa2d) .gt. 1)) then
+          if ((minval(aerssa2d(its:ite,jts:jte)) .lt. 0) .or. (maxval(aerssa2d(its:ite,jts:jte)) .gt. 1)) then
              write(wrf_err_message,*) 'Aerosol single-scattering albedo must be within [0,1]. ' // &
                                       'Out of bounds value(s) found in auxinput'
              FATAL_ERROR(trim(wrf_err_message))
           end if
           write( wrf_err_message, '("aer_ssa_opt=",I1,": single-scattering albedo from auxinput (min=",F6.3," max=",F6.3,")")') &
-                                  aer_ssa_opt,minval(aerssa2d),maxval(aerssa2d)
+                                  aer_ssa_opt,minval(aerssa2d(its:ite,jts:jte)),maxval(aerssa2d(its:ite,jts:jte))
           WRITE_MESSAGE(trim(wrf_err_message))
           do j=jts,jte
              do i=its,ite
@@ -400,11 +400,11 @@ subroutine calc_aerosol_rrtmg_sw(ht,dz8w,p,t3d,qv3d,aer_type,                   
              write(wrf_err_message,*) 'Expected gridded aerosol asymmetry parameter, but it is not in the radiation driver'
              FATAL_ERROR(trim(wrf_err_message))
           end if
-          if ((minval(aerasy2d) .lt. -1) .or. (maxval(aerasy2d) .gt. 1)) then
+          if ((minval(aerasy2d(its:ite,jts:jte)) .lt. -1) .or. (maxval(aerasy2d(its:ite,jts:jte)) .gt. 1)) then
              FATAL_ERROR('Aerosol asymmetry parameter must be within [-1,1]. Out of bounds value(s) found in auxinput')
           end if
           write( wrf_err_message, '("aer_asy_opt=",I1,": asymmetry parameter read from auxinput (min=",F6.3," max=",F6.3,")")') &
-                                  aer_asy_opt,minval(aerasy2d),maxval(aerasy2d)
+                                  aer_asy_opt,minval(aerasy2d(its:ite,jts:jte)),maxval(aerasy2d(its:ite,jts:jte))
           WRITE_MESSAGE(trim(wrf_err_message))
           do j=jts,jte
              do i=its,ite

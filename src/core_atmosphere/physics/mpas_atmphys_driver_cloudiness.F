@@ -89,11 +89,12 @@
  end subroutine deallocate_cloudiness
 
 !=================================================================================================================
- subroutine cloudiness_from_MPAS(configs,mesh,diag_physics,sfc_input,its,ite)
+ subroutine cloudiness_from_MPAS(configs,mesh,diag_physics,sfc_input,jts,jte)
 !=================================================================================================================
 
 !input arguments:
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !input and inout arguments:
  type(mpas_pool_type),intent(in)   :: configs
@@ -120,17 +121,19 @@
  call mpas_pool_get_array(sfc_input,'xland',xland)
 
  do j = jts,jte
-    do i = its,ite
-       dx_p(i,j)    = len_disp / meshDensity(i)**0.25
+    do i = its,ite_blk(j)
+       iCell = i + (j-1)*ime
+       dx_p(i,j)    = len_disp / meshDensity(iCell)**0.25
        !conversion of dx_p from meters to kilometers.
        dx_p(i,j)    = dx_p(i,j)*0.001
-       xland_p(i,j) = xland(i)
+       xland_p(i,j) = xland(iCell)
     enddo
 
     !--- initialize the radiative cloud fraction and water vapor, cloud water, cloud ice,
     !    and snow mixing ratios:
     do k = kts,kte
-    do i = its,ite
+    do i = its,ite_blk(j)
+       iCell = i + (j-1)*ime
        qvrad_p(i,k,j)   = qv_p(i,k,j)
        qcrad_p(i,k,j)   = qc_p(i,k,j)
        qirad_p(i,k,j)   = qi_p(i,k,j)
@@ -143,11 +146,12 @@
  end subroutine cloudiness_from_MPAS
 
 !=================================================================================================================
- subroutine cloudiness_to_MPAS(diag_physics,its,ite)
+ subroutine cloudiness_to_MPAS(diag_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !inout arguments:
  type(mpas_pool_type),intent(inout):: diag_physics
@@ -163,8 +167,9 @@
 
  do j = jts,jte
  do k = kts,kte
- do i = its,ite
-    cldfrac(k,i) = cldfrac_p(i,k,j)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    cldfrac(k,iCell) = cldfrac_p(i,k,j)
  enddo
  enddo
  enddo
@@ -172,7 +177,7 @@
  end subroutine cloudiness_to_MPAS
 
 !=================================================================================================================
- subroutine driver_cloudiness(configs,mesh,diag_physics,sfc_input,its,ite)
+ subroutine driver_cloudiness(configs,mesh,diag_physics,sfc_input,jts,jte)
 !=================================================================================================================
 
 !input arguments:
@@ -180,7 +185,9 @@
  type(mpas_pool_type),intent(in)   :: mesh
  type(mpas_pool_type),intent(in)   :: sfc_input
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
+ integer:: jb      !block of the physics grid passed to the parameterization.
 
 !inout arguments:
  type(mpas_pool_type),intent(inout):: diag_physics
@@ -197,29 +204,31 @@
  call mpas_pool_get_config(configs,'config_radt_cld_scheme',radt_cld_scheme)
 
 !copy MPAS arrays to local arrays:
- call cloudiness_from_MPAS(configs,mesh,diag_physics,sfc_input,its,ite)
+ call cloudiness_from_MPAS(configs,mesh,diag_physics,sfc_input,jts,jte)
 
  cld_fraction_select: select case (trim(radt_cld_scheme))
     case("cld_incidence")
       call mpas_timer_start('calc_cldincidence')
-      call calc_cldincidence(cldfrac_p,qcrad_p,qirad_p,f_qc,f_qi,its,ite)
+      call calc_cldincidence(cldfrac_p,qcrad_p,qirad_p,f_qc,f_qi,jts,jte)
       call mpas_timer_stop('calc_cldincidence')
 
     case("cld_fraction")
       call mpas_timer_start('calc_cldfraction')
-      call calc_cldfraction(cldfrac_p,t_p,pres_p,qvrad_p,qcrad_p,qirad_p,qs_p,its,ite)
+      call calc_cldfraction(cldfrac_p,t_p,pres_p,qvrad_p,qcrad_p,qirad_p,qs_p,jts,jte)
       call mpas_timer_stop('calc_cldfraction')
 
     case("cld_fraction_thompson")
       call mpas_timer_start('cal_cldfra3')
-      call cal_cldfra3( &
-           cldfra = cldfrac_p , qv     = qvrad_p    , qc = qcrad_p , qi  = qirad_p , &
-           qs     = qsrad_p   , p      = pres_hyd_p , t  = t_p     , rho = rho_p   , &
-           xland  = xland_p   , gridkm = dx_p       ,                                &
-           ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,   &
-           ims = ims , ime = ime , jms = jms , jme = jme , kms = kds , kme = kme ,   &
-           its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte     &
-                      )
+      do jb = jts,jte
+         call cal_cldfra3( &
+              cldfra = cldfrac_p , qv     = qvrad_p    , qc = qcrad_p , qi  = qirad_p , &
+              qs     = qsrad_p   , p      = pres_hyd_p , t  = t_p     , rho = rho_p   , &
+              xland  = xland_p   , gridkm = dx_p       ,                                &
+              ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,   &
+              ims = ims , ime = ime , jms = jms , jme = jme , kms = kds , kme = kme ,   &
+              its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte     &
+                         )
+      enddo
       call mpas_timer_stop('cal_cldfra3')
 
     case default
@@ -227,19 +236,19 @@
  end select cld_fraction_select
 
 !copy local arrays to MPAS grid:
- call cloudiness_to_MPAS(diag_physics,its,ite)
+ call cloudiness_to_MPAS(diag_physics,jts,jte)
 
 !call mpas_log_write('--- end subroutine driver_cloudiness.')
 
  end subroutine driver_cloudiness
 
 !=================================================================================================================
- subroutine calc_cldincidence(cldfrac,qc,qi,f_qc,f_qi,its,ite)
+ subroutine calc_cldincidence(cldfrac,qc,qi,f_qc,f_qi,jts,jte)
 !=================================================================================================================
 
 !input arguments:
  logical,intent(in):: f_qc,f_qi
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
  real(kind=RKIND),intent(in),dimension(ims:ime,kms:kme,jms:jme):: qc,qi
 
 !output arguments:
@@ -254,7 +263,7 @@
 
  do j = jts,jte
  do k = kts,kte
- do i = its,ite
+ do i = its,ite_blk(j)
     cldfrac(i,k,j) = 0._RKIND
  enddo
  enddo
@@ -263,7 +272,7 @@
  if(f_qc .and. f_qi) then
     do j = jts,jte
     do k = kts,kte
-    do i = its,ite
+    do i = its,ite_blk(j)
        if(qc(i,k,j)+qi(i,k,j) .gt. thresh) cldfrac(i,k,j) = 1.0_RKIND
     enddo
     enddo
@@ -271,7 +280,7 @@
  elseif(f_qc) then
     do j = jts,jte
     do k = kts,kte
-    do i = its,ite
+    do i = its,ite_blk(j)
        if(qc(i,k,j) .gt. thresh) cldfrac(i,k,j) = 1.0_RKIND
     enddo
     enddo
@@ -281,11 +290,11 @@
  end subroutine calc_cldincidence
 
 !=================================================================================================================
- subroutine calc_cldfraction(cldfrac,t_p,pres_p,qv,qc,qi,qs,its,ite)
+ subroutine calc_cldfraction(cldfrac,t_p,pres_p,qv,qc,qi,qs,jts,jte)
 !=================================================================================================================
 
 !input arguments:
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
  real(kind=RKIND),intent(in),dimension(ims:ime,kms:kme,jms:jme):: qv,qc,qi,qs
  real(kind=RKIND),intent(in),dimension(ims:ime,kms:kme,jms:jme):: t_p,pres_p
 
@@ -315,7 +324,7 @@
 
  do j = jts,jte
  do k = kts,kte
- do i = its,ite
+ do i = its,ite_blk(j)
     cldfrac(i,k,j) = 0._RKIND
  enddo
  enddo
@@ -323,7 +332,7 @@
  
  do j = jts,jte
  do k = kts,kte
- do i = its,ite
+ do i = its,ite_blk(j)
 
     ! Skip saturation calculations for cloud-free cells.
     qcld = qc(i,k,j) + qi(i,k,j) + qs(i,k,j)

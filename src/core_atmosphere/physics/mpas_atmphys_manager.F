@@ -409,6 +409,7 @@
  integer,pointer:: nMonths
  integer,pointer:: nAerosols,nAerLevels,nOznLevels
  integer,pointer:: nCellsSolve,nSoilLevels,nVertLevels
+ integer,pointer:: config_nproma
 
  real(kind=RKIND):: dt
 
@@ -417,10 +418,13 @@
  type(MPAS_TimeInterval_Type):: alarmTimeStep, alarmTimeStepHi
  character(len=StrKIND) :: stream_interval
  integer:: ierr
+ integer:: j,nproma
 
 !-----------------------------------------------------------------------------------------------------------------
 !call mpas_log_write('')
 !call mpas_log_write('--- enter subroutine physics_run_init:')
+
+ call mpas_pool_get_config(configs,'config_nproma'           ,config_nproma           )
 
  call mpas_pool_get_config(configs,'config_convection_scheme',config_convection_scheme)
  call mpas_pool_get_config(configs,'config_lsm_scheme'       ,config_lsm_scheme       )
@@ -649,10 +653,23 @@
  call mpas_log_write('DT_CU     = $r',realArgs=(/dt_cu/))
  call mpas_log_write('DT_PBL    = $r',realArgs=(/dt_pbl/))
 
-!initialization of physics dimensions to mimic a rectangular grid:
- ims=1   ; ime = nCellsSolve
- jms=1   ; jme=1
+!initialization of physics dimensions to mimic a rectangular grid. the nCellsSolve owned cells are split in
+!jme blocks of at most nproma contiguous columns (see mpas_atmphys_vars). config_nproma = 0 gives a single
+!block of nCellsSolve columns:
+ nproma = nCellsSolve
+ if(config_nproma > 0) nproma = min(config_nproma,nCellsSolve)
+ nproma = max(nproma,1)
+
+ ncells_phys = nCellsSolve
+ ims=1   ; ime = nproma
+ jms=1   ; jme = (nCellsSolve+nproma-1) / nproma
  kms=1   ; kme = nVertLevels+1
+
+ if(allocated(ite_blk)) deallocate(ite_blk)
+ allocate(ite_blk(jms:jme))
+ do j = jms,jme
+    ite_blk(j) = min(ime,nCellsSolve-(j-1)*ime)
+ enddo
 
  ids=ims ; ide=ime + 1
  jds=jms ; jde=jme + 1

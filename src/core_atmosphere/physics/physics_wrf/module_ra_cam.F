@@ -675,8 +675,9 @@ subroutine camrad(RTHRATENLW,RTHRATENSW,                           &
       if(dolw)RTHRATENLW(I,K,J) = 1.e4*qrl(ii,kk)/(cpair*pi_phy(i,k,j))
       if(dosw)RTHRATENSW(I,K,J) = 1.e4*qrs(ii,kk)/(cpair*pi_phy(i,k,j))
       cemiss(i,k,j)     = emis(ii,kk)
-      taucldc(i,k,j)    = tauxcl(ii,kk)
-      taucldi(i,k,j)    = tauxci(ii,kk)
+      !tauxcl and tauxci are only computed in the shortwave (dosw) part of radctl:
+      if(dosw)taucldc(i,k,j) = tauxcl(ii,kk)
+      if(dosw)taucldi(i,k,j) = tauxci(ii,kk)
       enddo
       enddo
 

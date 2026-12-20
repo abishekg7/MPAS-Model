@@ -25,7 +25,7 @@
  use mpas_atmphys_interface
  use mpas_atmphys_sfc_diagnostics,only: atmphys_sfc_diagnostics
  use mpas_atmphys_update
- use mpas_atmphys_vars, only: l_camlw,l_conv,l_radtlw,l_radtsw
+ use mpas_atmphys_vars, only: l_camlw,l_conv,l_radtlw,l_radtsw,physics_thread_blocks
  use mpas_timer
 
  implicit none
@@ -153,6 +153,7 @@
 
  integer,pointer:: nThreads
  integer,dimension(:),pointer:: cellSolveThreadStart, cellSolveThreadEnd
+ integer,dimension(:),allocatable:: blockThreadStart, blockThreadEnd
 
 !=================================================================================================================
 !call mpas_log_write('')
@@ -198,6 +199,13 @@
     call mpas_pool_get_dimension(block%dimensions,'cellSolveThreadStart',cellSolveThreadStart)
     call mpas_pool_get_dimension(block%dimensions,'cellSolveThreadEnd',cellSolveThreadEnd)
 
+    !ranges of blocks of the physics grid (see mpas_atmphys_vars) processed by each thread. the drivers that
+    !work on the physics grid are called with blocks; those that only work on MPAS arrays with cells:
+    allocate(blockThreadStart(nThreads),blockThreadEnd(nThreads))
+    do thread = 1,nThreads
+       call physics_thread_blocks(thread,nThreads,blockThreadStart(thread),blockThreadEnd(thread))
+    enddo
+
     !allocate arrays shared by all physics parameterizations:
     call allocate_forall_physics(block%configs)
 
@@ -207,7 +215,7 @@
 !$OMP PARALLEL DO
     do thread=1,nThreads
        call MPAS_to_physics(block%configs,mesh,state,time_lev,diag,diag_physics, &
-                            cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
+                            blockThreadStart(thread),blockThreadEnd(thread))
     end do
 !$OMP END PARALLEL DO
 
@@ -217,7 +225,7 @@
 !$OMP PARALLEL DO
        do thread=1,nThreads
           call driver_cloudiness(block%configs,mesh,diag_physics,sfc_input, &
-                                 cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
+                                 blockThreadStart(thread),blockThreadEnd(thread))
        end do
 !$OMP END PARALLEL DO
     endif
@@ -230,7 +238,7 @@
        do thread=1,nThreads
           call driver_radiation_sw(itimestep,block%configs,mesh,state,time_lev,diag_physics, &
                                    atm_input,sfc_input,tend_physics,xtime_s, &
-                                   cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
+                                   blockThreadStart(thread),blockThreadEnd(thread))
        end do
 !$OMP END PARALLEL DO
     endif
@@ -243,7 +251,7 @@
        do thread=1,nThreads
           call driver_radiation_lw(xtime_s,block%configs,mesh,state,time_lev,diag_physics, &
                                    atm_input,sfc_input,tend_physics, &
-                                   cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
+                                   blockThreadStart(thread),blockThreadEnd(thread))
        end do
 !$OMP END PARALLEL DO
     endif
@@ -270,7 +278,7 @@
 !$OMP PARALLEL DO
        do thread=1,nThreads
           call driver_sfclayer(itimestep,block%configs,mesh,diag_physics,sfc_input, &
-                               cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
+                               blockThreadStart(thread),blockThreadEnd(thread))
        end do
 !$OMP END PARALLEL DO
        call deallocate_sfclayer(block%configs)
@@ -286,7 +294,7 @@
 !$OMP PARALLEL DO
           do thread=1,nThreads
              call driver_lsm(itimestep,block%configs,mesh,diag_physics,sfc_input, &
-                             cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
+                             blockThreadStart(thread),blockThreadEnd(thread))
           end do
 !$OMP END PARALLEL DO
        call deallocate_lsm
@@ -303,7 +311,7 @@
 !$OMP PARALLEL DO
        do thread=1,nThreads
           call driver_seaice(block%configs,diag_physics,sfc_input, &
-                             cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
+                             blockThreadStart(thread),blockThreadEnd(thread))
        enddo
 !$OMP END PARALLEL DO
        call deallocate_seaice(block%configs)
@@ -322,7 +330,7 @@
 !$OMP PARALLEL DO
        do thread=1,nThreads
           call driver_pbl(itimestep,block%configs,mesh,sfc_input,diag_physics,tend_physics, &
-                          cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
+                          blockThreadStart(thread),blockThreadEnd(thread))
        end do
 !$OMP END PARALLEL DO
        call deallocate_pbl(block%configs)
@@ -335,7 +343,7 @@
 !$OMP PARALLEL DO
        do thread=1,nThreads
           call driver_gwdo(itimestep,block%configs,mesh,sfc_input,ngw_input,diag_physics,       &
-                           tend_physics,cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
+                           tend_physics,blockThreadStart(thread),blockThreadEnd(thread))
        end do
 !$OMP END PARALLEL DO
        call deallocate_gwdo(block%configs)
@@ -353,7 +361,7 @@
 !$OMP PARALLEL DO
        do thread=1,nThreads
           call driver_convection(itimestep,block%configs,mesh,sfc_input,diag_physics,tend_physics, &
-                                 cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
+                                 blockThreadStart(thread),blockThreadEnd(thread))
        end do
 !$OMP END PARALLEL DO
        call deallocate_convection(block%configs)
@@ -370,6 +378,8 @@
 
     !deallocate arrays shared by all physics parameterizations:
     call deallocate_forall_physics(block%configs)
+
+    deallocate(blockThreadStart,blockThreadEnd)
 
     block => block % next
  end do 

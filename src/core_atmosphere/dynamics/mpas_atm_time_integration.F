@@ -31,6 +31,7 @@ module atm_time_integration
    use mpas_atmphys_interface, only: pre_microphysics, post_microphysics
    use mpas_atmphys_todynamics
    use mpas_atmphys_utilities
+   use mpas_atmphys_vars, only : physics_thread_blocks
 #endif
 
    use mpas_atm_boundaries, only : nSpecZone, nRelaxZone, nBdyZone, mpas_atm_get_bdy_state, mpas_atm_get_bdy_tend  ! regional_MPAS addition
@@ -1874,6 +1875,7 @@ module atm_time_integration
       procedure (halo_exchange_routine) :: exchange_halo_group
 
       integer :: thread
+      integer :: jbs, jbe    ! range of blocks of the physics grid of a thread
       integer :: iCell, k, iEdge
 
       integer, pointer :: nThreads
@@ -2806,10 +2808,12 @@ module atm_time_integration
       if (trim(config_microp_scheme) /= 'off')  then
         call pre_microphysics( block % configs, state, diag, 2)
         call mpas_timer_start('microphysics')
-!$OMP PARALLEL DO
+        ! the microphysics works on the blocked physics grid: each thread processes a range of blocks
+!$OMP PARALLEL DO PRIVATE(jbs,jbe)
         do thread=1,nThreads
+           call physics_thread_blocks(thread, nThreads, jbs, jbe)
            call driver_microphysics ( block % configs, mesh, state, 2, diag, diag_physics, tend_physics, tend, itimestep, &
-                                      cellSolveThreadStart(thread), cellSolveThreadEnd(thread))
+                                      jbs, jbe)
         end do
 !$OMP END PARALLEL DO
         call mpas_timer_stop('microphysics')

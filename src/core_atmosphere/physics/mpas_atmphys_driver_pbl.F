@@ -303,7 +303,7 @@
  end subroutine deallocate_pbl
 
 !=================================================================================================================
- subroutine pbl_from_MPAS(configs,mesh,sfc_input,diag_physics,tend_physics,its,ite)
+ subroutine pbl_from_MPAS(configs,mesh,sfc_input,diag_physics,tend_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
@@ -313,7 +313,8 @@
  type(mpas_pool_type),intent(in):: sfc_input
  type(mpas_pool_type),intent(in):: tend_physics
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !local variables:
  integer:: i,k,j
@@ -355,23 +356,25 @@
  call mpas_pool_get_array(sfc_input,'xland',xland)
 
  do j = jts,jte
- do i = its,ite
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
     !from surface-layer model:
-    hfx_p(i,j)   = hfx(i)
-    hpbl_p(i,j)  = hpbl(i)
-    qfx_p(i,j)   = qfx(i)
-    ust_p(i,j)   = ust(i)
-    wspd_p(i,j)  = wspd(i)
-    xland_p(i,j) = xland(i)
+    hfx_p(i,j)   = hfx(iCell)
+    hpbl_p(i,j)  = hpbl(iCell)
+    qfx_p(i,j)   = qfx(iCell)
+    ust_p(i,j)   = ust(iCell)
+    wspd_p(i,j)  = wspd(iCell)
+    xland_p(i,j) = xland(iCell)
     kpbl_p(i,j)  = 1
-    znt_p(i,j)   = znt(i)
+    znt_p(i,j)   = znt(iCell)
     !... ocean currents are set to zero:
     uoce_p(i,j)  = 0._RKIND
     voce_p(i,j)  = 0._RKIND
  enddo
  do k = kts,kte
- do i = its,ite
-    rthraten_p(i,k,j) = rthratenlw(k,i) + rthratensw(k,i)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    rthraten_p(i,k,j) = rthratenlw(k,iCell) + rthratensw(k,iCell)
  enddo
  enddo
  enddo
@@ -393,15 +396,16 @@
        if(config_ysu_pblmix) ysu_pblmix = 1
 
        do j = jts,jte
-       do i = its,ite
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
           !from surface-layer model:
-          br_p(i,j)     = br(i)
-          psim_p(i,j)   = fm(i)
-          psih_p(i,j)   = fh(i)
-          u10_p(i,j)    = u10(i)
-          v10_p(i,j)    = v10(i)
-          delta_p(i,j)  = delta(i)
-          wstar_p(i,j)  = wstar(i)
+          br_p(i,j)     = br(iCell)
+          psim_p(i,j)   = fm(iCell)
+          psih_p(i,j)   = fh(iCell)
+          u10_p(i,j)    = u10(iCell)
+          v10_p(i,j)    = v10(iCell)
+          delta_p(i,j)  = delta(iCell)
+          wstar_p(i,j)  = wstar(iCell)
           !initialization for YSU PBL scheme:
           ctopo_p(i,j)  = 1._RKIND
           ctopo2_p(i,j) = 1._RKIND
@@ -410,7 +414,8 @@
 
        do j = jts,jte
        do k = kts,kte
-       do i = its,ite
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
           exch_p(i,k,j) = 0._RKIND
        enddo
        enddo
@@ -448,40 +453,42 @@
        call mpas_pool_get_array(diag_physics,'det_qv'    ,det_qv    )
 
        do j = jts,jte
-       do i = its,ite
-          dx_p(i,j)   = len_disp / meshDensity(i)**0.25
-          ch_p(i,j)   = ch(i)
-          qsfc_p(i,j) = qsfc(i)
-          rmol_p(i,j) = rmol(i)
-          tsk_p(i,j)  = skintemp(i)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          dx_p(i,j)   = len_disp / meshDensity(iCell)**0.25
+          ch_p(i,j)   = ch(iCell)
+          qsfc_p(i,j) = qsfc(iCell)
+          rmol_p(i,j) = rmol(iCell)
+          tsk_p(i,j)  = skintemp(iCell)
        enddo
        enddo
 
        do j = jts,jte
        do k = kts,kte
-       do i = its,ite
-          elpbl_p(i,k,j)    = el_pbl(k,i)
-          cov_p(i,k,j)      = cov(k,i)
-          qke_p(i,k,j)      = qke(k,i)
-          qsq_p(i,k,j)      = qsq(k,i)
-          tsq_p(i,k,j)      = tsq(k,i)
-          tkepbl_p(i,k,j)   = tke_pbl(k,i)
-          qkeadv_p(i,k,j)   = qke_adv(k,i)
-          sh3d_p(i,k,j)     = sh3d(k,i)
-          sm3d_p(i,k,j)     = sm3d(k,i)
-          cldfrabl_p(i,k,j) = cldfrac_bl(k,i)
-          qcbl_p(i,k,j)     = qc_bl(k,i)
-          qibl_p(i,k,j)     = qi_bl(k,i)
-          edmfa_p(i,k,j)    = edmf_a(k,i)
-          edmfent_p(i,k,j)  = edmf_ent(k,i)
-          edmfqc_p(i,k,j)   = edmf_qc(k,i)
-          edmfqt_p(i,k,j)   = edmf_qt(k,i)
-          edmfthl_p(i,k,j)  = edmf_thl(k,i)
-          edmfw_p(i,k,j)    = edmf_w(k,i)
-          subthl_p(i,k,j)   = sub_thl(k,i)
-          subqv_p(i,k,j)    = sub_qv(k,i)
-          detthl_p(i,k,j)   = det_thl(k,i)
-          detqv_p(i,k,j)    = det_qv(k,i)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          elpbl_p(i,k,j)    = el_pbl(k,iCell)
+          cov_p(i,k,j)      = cov(k,iCell)
+          qke_p(i,k,j)      = qke(k,iCell)
+          qsq_p(i,k,j)      = qsq(k,iCell)
+          tsq_p(i,k,j)      = tsq(k,iCell)
+          tkepbl_p(i,k,j)   = tke_pbl(k,iCell)
+          qkeadv_p(i,k,j)   = qke_adv(k,iCell)
+          sh3d_p(i,k,j)     = sh3d(k,iCell)
+          sm3d_p(i,k,j)     = sm3d(k,iCell)
+          cldfrabl_p(i,k,j) = cldfrac_bl(k,iCell)
+          qcbl_p(i,k,j)     = qc_bl(k,iCell)
+          qibl_p(i,k,j)     = qi_bl(k,iCell)
+          edmfa_p(i,k,j)    = edmf_a(k,iCell)
+          edmfent_p(i,k,j)  = edmf_ent(k,iCell)
+          edmfqc_p(i,k,j)   = edmf_qc(k,iCell)
+          edmfqt_p(i,k,j)   = edmf_qt(k,iCell)
+          edmfthl_p(i,k,j)  = edmf_thl(k,iCell)
+          edmfw_p(i,k,j)    = edmf_w(k,iCell)
+          subthl_p(i,k,j)   = sub_thl(k,iCell)
+          subqv_p(i,k,j)    = sub_qv(k,iCell)
+          detthl_p(i,k,j)   = det_thl(k,iCell)
+          detqv_p(i,k,j)    = det_qv(k,iCell)
           dqke_p(i,k,j)     = 0._RKIND
           qbuoy_p(i,k,j)    = 0._RKIND
           qdiss_p(i,k,j)    = 0._RKIND
@@ -497,7 +504,8 @@
           pattern_spp_pbl(i,k,j) = 0._RKIND
        enddo
        enddo
-       do i = its,ite
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
           kbl_plume_p(i,j)  = 0
           maxwidthbl_p(i,j) = 0._RKIND
           maxmfbl_p(i,j)    = 0._RKIND
@@ -511,7 +519,8 @@
 
  do j = jts,jte
  do k = kts,kte
- do i = its,ite
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
     rublten_p(i,k,j)  = 0._RKIND
     rvblten_p(i,k,j)  = 0._RKIND
     rthblten_p(i,k,j) = 0._RKIND
@@ -529,7 +538,7 @@
  end subroutine pbl_from_MPAS
 
 !=================================================================================================================
- subroutine pbl_to_MPAS(configs,diag_physics,tend_physics,its,ite)
+ subroutine pbl_to_MPAS(configs,diag_physics,tend_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
@@ -539,7 +548,8 @@
  type(mpas_pool_type),intent(inout):: diag_physics
  type(mpas_pool_type),intent(inout):: tend_physics
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !local variables:
  integer:: i,k,j
@@ -583,25 +593,27 @@
  call mpas_pool_get_array(tend_physics,'rqiblten',rqiblten)
 
  do j = jts,jte
- do i = its,ite
-    hpbl(i) = hpbl_p(i,j)
-    kpbl(i) = kpbl_p(i,j)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    hpbl(iCell) = hpbl_p(i,j)
+    kpbl(iCell) = kpbl_p(i,j)
  enddo
  enddo
 
  do j = jts,jte
  do k = kts,kte
- do i = its,ite
-    rublten(k,i)  = rublten_p(i,k,j)
-    rvblten(k,i)  = rvblten_p(i,k,j)
-    rthblten(k,i) = rthblten_p(i,k,j)
-    rqvblten(k,i) = rqvblten_p(i,k,j)
-    rqcblten(k,i) = rqcblten_p(i,k,j)
-    rqiblten(k,i) = rqiblten_p(i,k,j)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    rublten(k,iCell)  = rublten_p(i,k,j)
+    rvblten(k,iCell)  = rvblten_p(i,k,j)
+    rthblten(k,iCell) = rthblten_p(i,k,j)
+    rqvblten(k,iCell) = rqvblten_p(i,k,j)
+    rqcblten(k,iCell) = rqcblten_p(i,k,j)
+    rqiblten(k,iCell) = rqiblten_p(i,k,j)
 
-    kzh(k,i) = kzh_p(i,k,j)
-    kzm(k,i) = kzm_p(i,k,j)
-    kzq(k,i) = kzh_p(i,k,j)
+    kzh(k,iCell) = kzh_p(i,k,j)
+    kzm(k,iCell) = kzm_p(i,k,j)
+    kzq(k,iCell) = kzh_p(i,k,j)
  enddo
  enddo
  enddo
@@ -614,13 +626,15 @@
        call mpas_pool_get_array(diag_physics,'exch_h',exch_h)
 
        do j = jts,jte
-       do i = its,ite
-          delta(i) = delta_p(i,j)
-          wstar(i) = wstar_p(i,j)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          delta(iCell) = delta_p(i,j)
+          wstar(iCell) = wstar_p(i,j)
        enddo
        do k = kts,kte
-       do i = its,ite
-          exch_h(k,i) = exch_p(i,k,j)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          exch_h(k,iCell) = exch_p(i,k,j)
        enddo
        enddo
        enddo
@@ -658,36 +672,37 @@
 
        do j = jts,jte
        do k = kts,kte
-       do i = its,ite
-          el_pbl(k,i)     = elpbl_p(i,k,j)
-          cov(k,i)        = cov_p(i,k,j)
-          qke(k,i)        = qke_p(i,k,j)
-          qsq(k,i)        = qsq_p(i,k,j)
-          tsq(k,i)        = tsq_p(i,k,j)
-          sh3d(k,i)       = sh3d_p(i,k,j)
-          sm3d(k,i)       = sm3d_p(i,k,j)
-          tke_pbl(k,i)    = tkepbl_p(i,k,j)
-          qke_adv(k,i)    = qkeadv_p(i,k,j)
-          cldfrac_bl(k,i) = cldfrabl_p(i,k,j)
-          qc_bl(k,i)      = qcbl_p(i,k,j)
-          qi_bl(k,i)      = qibl_p(i,k,j)
-          edmf_a(k,i)     = edmfa_p(i,k,j)
-          edmf_ent(k,i)   = edmfent_p(i,k,j)
-          edmf_qc(k,i)    = edmfqc_p(i,k,j)
-          edmf_qt(k,i)    = edmfqt_p(i,k,j)
-          edmf_thl(k,i)   = edmfthl_p(i,k,j)
-          edmf_w(k,i)     = edmfw_p(i,k,j)
-          sub_thl(k,i)    = subthl_p(i,k,j)
-          sub_qv(k,i)     = subqv_p(i,k,j)
-          det_thl(k,i)    = detthl_p(i,k,j)
-          det_qv(k,i)     = detqv_p(i,k,j)
-          dqke(k,i)       = dqke_p(i,k,j)
-          qbuoy(k,i)      = qbuoy_p(i,k,j)
-          qdiss(k,i)      = qdiss_p(i,k,j)
-          qshear(k,i)     = qshear_p(i,k,j)
-          qwt(k,i)        = qwt_p(i,k,j)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          el_pbl(k,iCell)     = elpbl_p(i,k,j)
+          cov(k,iCell)        = cov_p(i,k,j)
+          qke(k,iCell)        = qke_p(i,k,j)
+          qsq(k,iCell)        = qsq_p(i,k,j)
+          tsq(k,iCell)        = tsq_p(i,k,j)
+          sh3d(k,iCell)       = sh3d_p(i,k,j)
+          sm3d(k,iCell)       = sm3d_p(i,k,j)
+          tke_pbl(k,iCell)    = tkepbl_p(i,k,j)
+          qke_adv(k,iCell)    = qkeadv_p(i,k,j)
+          cldfrac_bl(k,iCell) = cldfrabl_p(i,k,j)
+          qc_bl(k,iCell)      = qcbl_p(i,k,j)
+          qi_bl(k,iCell)      = qibl_p(i,k,j)
+          edmf_a(k,iCell)     = edmfa_p(i,k,j)
+          edmf_ent(k,iCell)   = edmfent_p(i,k,j)
+          edmf_qc(k,iCell)    = edmfqc_p(i,k,j)
+          edmf_qt(k,iCell)    = edmfqt_p(i,k,j)
+          edmf_thl(k,iCell)   = edmfthl_p(i,k,j)
+          edmf_w(k,iCell)     = edmfw_p(i,k,j)
+          sub_thl(k,iCell)    = subthl_p(i,k,j)
+          sub_qv(k,iCell)     = subqv_p(i,k,j)
+          det_thl(k,iCell)    = detthl_p(i,k,j)
+          det_qv(k,iCell)     = detqv_p(i,k,j)
+          dqke(k,iCell)       = dqke_p(i,k,j)
+          qbuoy(k,iCell)      = qbuoy_p(i,k,j)
+          qdiss(k,iCell)      = qdiss_p(i,k,j)
+          qshear(k,iCell)     = qshear_p(i,k,j)
+          qwt(k,iCell)        = qwt_p(i,k,j)
 
-          rqsblten(k,i)   = rqsblten_p(i,k,j)
+          rqsblten(k,iCell)   = rqsblten_p(i,k,j)
        enddo
        enddo
        enddo
@@ -696,8 +711,9 @@
           call mpas_pool_get_array(tend_physics,'rniblten',rniblten)
           do j = jts,jte
              do k = kts,kte
-                do i = its,ite
-                   rniblten(k,i) = rniblten_p(i,k,j)
+                do i = its,ite_blk(j)
+                   iCell = i + (j-1)*ime
+                   rniblten(k,iCell) = rniblten_p(i,k,j)
                 enddo
              enddo
           enddo
@@ -708,10 +724,11 @@
           call mpas_pool_get_array(tend_physics,'rnwfablten',rnwfablten)
           do j = jts,jte
              do k = kts,kte
-                do i = its,ite
-                   rncblten(k,i)   = rncblten_p(i,k,j)
-                   rnifablten(k,i) = rnifablten_p(i,k,j)
-                   rnwfablten(k,i) = rnwfablten_p(i,k,j)
+                do i = its,ite_blk(j)
+                   iCell = i + (j-1)*ime
+                   rncblten(k,iCell)   = rncblten_p(i,k,j)
+                   rnifablten(k,iCell) = rnifablten_p(i,k,j)
+                   rnwfablten(k,iCell) = rnwfablten_p(i,k,j)
                 enddo
              enddo
           enddo
@@ -754,14 +771,16 @@
  end subroutine init_pbl
 
 !=================================================================================================================
- subroutine driver_pbl(itimestep,configs,mesh,sfc_input,diag_physics,tend_physics,its,ite)
+ subroutine driver_pbl(itimestep,configs,mesh,sfc_input,diag_physics,tend_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
  type(mpas_pool_type),intent(in):: configs
  type(mpas_pool_type),intent(in):: mesh
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
+ integer:: jb      !block of the physics grid passed to the parameterization.
  integer,intent(in):: itimestep
 
 !inout arguments:
@@ -815,7 +834,7 @@
  call mpas_pool_get_config(configs,'config_pbl_scheme'  ,pbl_scheme         )
 
 !copy MPAS arrays to local arrays:
- call pbl_from_MPAS(configs,mesh,sfc_input,diag_physics,tend_physics,its,ite)
+ call pbl_from_MPAS(configs,mesh,sfc_input,diag_physics,tend_physics,jts,jte)
 
  initflag = 1
  if(config_do_restart .or. itimestep > 1) initflag = 0
@@ -824,31 +843,33 @@
 
     case("bl_ysu")
        call mpas_timer_start('bl_ysu')
-       call ysu ( &
-                 p3d      = pres_hyd_p , p3di     = pres2_hyd_p , psfc     = psfc_hyd_p , &
-                 t3d      = t_p        , dz8w     = dz_p        , pi3d     = pi_p       , &
-                 u3d      = u_p        , v3d      = v_p         , qv3d     = qv_p       , &
-                 qc3d     = qc_p       , qi3d     = qi_p        , rublten  = rublten_p  , &
-                 rvblten  = rvblten_p  , rthblten = rthblten_p  , rqvblten = rqvblten_p , &
-                 rqcblten = rqcblten_p , rqiblten = rqiblten_p  , flag_qc  = f_qc       , &
-                 flag_qi  = f_qi       , cp       = cp          , g        = gravity    , &
-                 rovcp    = rcp        , rd       = R_d         , rovg     = rdg        , & 
-                 ep1      = ep_1       , ep2      = ep_2        , karman   = karman     , &
-                 xlv      = xlv        , rv       = R_v         , znt      = znt_p      , &
-                 ust      = ust_p      , hpbl     = hpbl_p      , psim     = psim_p     , &
-                 psih     = psih_p     , xland    = xland_p     , hfx      = hfx_p      , &
-                 qfx      = qfx_p      , wspd     = wspd_p      , br       = br_p       , &
-                 dt       = dt_pbl     , kpbl2d   = kpbl_p      , exch_h   = kzh_p      , &
-                 exch_m   = kzm_p      , wstar    = wstar_p     , delta    = delta_p    , &
-                 uoce     = uoce_p     , voce     = voce_p      , rthraten = rthraten_p , &
-                 u10      = u10_p      , v10      = v10_p       , ctopo    = ctopo_p    , &
-                 ctopo2   = ctopo2_p   , flag_bep = flag_bep    , idiff    = idiff      , &
-                 ysu_topdown_pblmix = ysu_pblmix ,                                        &
-                 errmsg   = errmsg     , errflg   = errflg      ,                         &
-                 ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde  , &
-                 ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme  , &
-                 its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte    &
-                )
+       do jb = jts,jte
+          call ysu ( &
+                    p3d      = pres_hyd_p , p3di     = pres2_hyd_p , psfc     = psfc_hyd_p , &
+                    t3d      = t_p        , dz8w     = dz_p        , pi3d     = pi_p       , &
+                    u3d      = u_p        , v3d      = v_p         , qv3d     = qv_p       , &
+                    qc3d     = qc_p       , qi3d     = qi_p        , rublten  = rublten_p  , &
+                    rvblten  = rvblten_p  , rthblten = rthblten_p  , rqvblten = rqvblten_p , &
+                    rqcblten = rqcblten_p , rqiblten = rqiblten_p  , flag_qc  = f_qc       , &
+                    flag_qi  = f_qi       , cp       = cp          , g        = gravity    , &
+                    rovcp    = rcp        , rd       = R_d         , rovg     = rdg        , & 
+                    ep1      = ep_1       , ep2      = ep_2        , karman   = karman     , &
+                    xlv      = xlv        , rv       = R_v         , znt      = znt_p      , &
+                    ust      = ust_p      , hpbl     = hpbl_p      , psim     = psim_p     , &
+                    psih     = psih_p     , xland    = xland_p     , hfx      = hfx_p      , &
+                    qfx      = qfx_p      , wspd     = wspd_p      , br       = br_p       , &
+                    dt       = dt_pbl     , kpbl2d   = kpbl_p      , exch_h   = kzh_p      , &
+                    exch_m   = kzm_p      , wstar    = wstar_p     , delta    = delta_p    , &
+                    uoce     = uoce_p     , voce     = voce_p      , rthraten = rthraten_p , &
+                    u10      = u10_p      , v10      = v10_p       , ctopo    = ctopo_p    , &
+                    ctopo2   = ctopo2_p   , flag_bep = flag_bep    , idiff    = idiff      , &
+                    ysu_topdown_pblmix = ysu_pblmix ,                                        &
+                    errmsg   = errmsg     , errflg   = errflg      ,                         &
+                    ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde  , &
+                    ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme  , &
+                    its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte    &
+                   )
+       enddo
        call mpas_timer_stop('bl_ysu')
 
     case("bl_mynn")
@@ -901,62 +922,64 @@
 !      call mpas_log_write('--- f_nbca = $l',logicArgs=(/f_nbca/))
 
        call mpas_timer_start('bl_mynn')
-       call mynn_bl_driver( &
-                  f_qc       = f_qc         , f_qi       = f_qi         , f_qs        = f_qs            , &
-                  f_qoz      = f_qoz        , f_nc       = f_nc         , f_ni        = f_ni            , &
-                  f_nifa     = f_nifa       , f_nwfa     = f_nwfa       , f_nbca      = f_nbca          , &
-                  icloud_bl  = icloud_bl    , delt       = dt_pbl       , dx          = dx_p            , &
-                  xland      = xland_p      , ps         = psfc_hyd_p   , ts          = tsk_p           , &
-                  qsfc       = qsfc_p       , ust        = ust_p        , ch          = ch_p            , &
-                  hfx        = hfx_p        , qfx        = qfx_p        , rmol        = rmol_p          , &
-                  wspd       = wspd_p       , znt        = znt_p        , uoce        = uoce_p          , &
-                  voce       = voce_p       , dz         = dz_p         , u           = u_p             , &
-                  v          = v_p          , w          = w_p          , th          = th_p            , &
-                  tt         = t_p          , p          = pres_hyd_p   , exner       = pi_p            , &
-                  rho        = rho_p        , qv         = qv_p         , qc          = qc_p            , &
-                  qi         = qi_p         , qs         = qs_p         , nc          = nc_p            , &
-                  ni         = ni_p         , nifa       = nifa_p       , nwfa        = nwfa_p          , &
-                  rthraten   = rthraten_p   , pblh       = hpbl_p       , kpbl        = kpbl_p          , &
-                  cldfra_bl  = cldfrabl_p   , qc_bl      = qcbl_p       , qi_bl       = qibl_p          , &
-                  maxwidth   = maxwidthbl_p , maxmf      = maxmfbl_p    , ktop_plume  = kbl_plume_p     , &
-                  ztop_plume = zbl_plume_p  , dqke       = dqke_p       , qke_adv     = qkeadv_p        , &
-                  tsq        = tsq_p        , qsq        = qsq_p        , cov         = cov_p           , &
-                  el_pbl     = elpbl_p      , rublten    = rublten_p    , rvblten     = rvblten_p       , &
-                  rthblten   = rthblten_p   , rqvblten   = rqvblten_p   , rqcblten    = rqcblten_p      , &
-                  rqiblten   = rqiblten_p   , rqsblten   = rqsblten_p   , rncblten    = rncblten_p      , &
-                  rniblten   = rniblten_p   , rnifablten = rnifablten_p , rnwfablten  = rnwfablten_p    , &
-                  edmf_a     = edmfa_p      , edmf_w     = edmfw_p      , edmf_qt     = edmfqt_p        , &
-                  edmf_thl   = edmfthl_p    , edmf_ent   = edmfent_p    , edmf_qc     = edmfqc_p        , &
-                  sub_thl    = subthl_p     , sub_sqv    = subqv_p      , det_thl     = detthl_p        , &
-                  det_sqv    = detqv_p      , exch_h     = kzh_p        , exch_m      = kzm_p           , &
-                  qke        = qke_p        , qwt        = qwt_p        , qshear      = qshear_p        , &
-                  qbuoy      = qbuoy_p      , qdiss      = qdiss_p      , sh3d        = sh3d_p          , &
-                  sm3d       = sm3d_p       , spp_pbl    = spp_pbl      , pattern_spp = pattern_spp_pbl , &
-                  do_restart         = config_do_restart   ,                                              &
-                  do_DAcycling       = config_do_DAcycling ,                                              &
-                  initflag           = initflag            ,                                              &
-                  bl_mynn_tkeadvect  = bl_mynn_tkeadvect   ,                                              &
-                  bl_mynn_tkebudget  = bl_mynn_tkebudget   ,                                              &
-                  bl_mynn_cloudpdf   = bl_mynn_cloudpdf    ,                                              &
-                  bl_mynn_mixlength  = bl_mynn_mixlength   ,                                              &
-                  bl_mynn_closure    = bl_mynn_closure     ,                                              &
-                  bl_mynn_stfunc     = bl_mynn_stfunc      ,                                              &
-                  bl_mynn_topdown    = bl_mynn_topdown     ,                                              &
-                  bl_mynn_scaleaware = bl_mynn_scaleaware  ,                                              &
-                  bl_mynn_dheat_opt  = bl_mynn_dheat_opt   ,                                              &
-                  bl_mynn_edmf       = bl_mynn_edmf        ,                                              &
-                  bl_mynn_edmf_dd    = bl_mynn_edmf_dd     ,                                              &
-                  bl_mynn_edmf_mom   = bl_mynn_edmf_mom    ,                                              &
-                  bl_mynn_edmf_tke   = bl_mynn_edmf_tke    ,                                              &
-                  bl_mynn_output     = bl_mynn_edmf_output ,                                              &
-                  bl_mynn_mixscalars = bl_mynn_mixscalars  ,                                              &
-                  bl_mynn_cloudmix   = bl_mynn_cloudmix    ,                                              &
-                  bl_mynn_mixqt      = bl_mynn_mixqt       ,                                              &
-                  ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,                 &
-                  ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,                 &
-                  its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte ,                 &
-                  errmsg = errmsg , errflg = errflg                                                       &
-                          )
+       do jb = jts,jte
+          call mynn_bl_driver( &
+                     f_qc       = f_qc         , f_qi       = f_qi         , f_qs        = f_qs            , &
+                     f_qoz      = f_qoz        , f_nc       = f_nc         , f_ni        = f_ni            , &
+                     f_nifa     = f_nifa       , f_nwfa     = f_nwfa       , f_nbca      = f_nbca          , &
+                     icloud_bl  = icloud_bl    , delt       = dt_pbl       , dx          = dx_p            , &
+                     xland      = xland_p      , ps         = psfc_hyd_p   , ts          = tsk_p           , &
+                     qsfc       = qsfc_p       , ust        = ust_p        , ch          = ch_p            , &
+                     hfx        = hfx_p        , qfx        = qfx_p        , rmol        = rmol_p          , &
+                     wspd       = wspd_p       , znt        = znt_p        , uoce        = uoce_p          , &
+                     voce       = voce_p       , dz         = dz_p         , u           = u_p             , &
+                     v          = v_p          , w          = w_p          , th          = th_p            , &
+                     tt         = t_p          , p          = pres_hyd_p   , exner       = pi_p            , &
+                     rho        = rho_p        , qv         = qv_p         , qc          = qc_p            , &
+                     qi         = qi_p         , qs         = qs_p         , nc          = nc_p            , &
+                     ni         = ni_p         , nifa       = nifa_p       , nwfa        = nwfa_p          , &
+                     rthraten   = rthraten_p   , pblh       = hpbl_p       , kpbl        = kpbl_p          , &
+                     cldfra_bl  = cldfrabl_p   , qc_bl      = qcbl_p       , qi_bl       = qibl_p          , &
+                     maxwidth   = maxwidthbl_p , maxmf      = maxmfbl_p    , ktop_plume  = kbl_plume_p     , &
+                     ztop_plume = zbl_plume_p  , dqke       = dqke_p       , qke_adv     = qkeadv_p        , &
+                     tsq        = tsq_p        , qsq        = qsq_p        , cov         = cov_p           , &
+                     el_pbl     = elpbl_p      , rublten    = rublten_p    , rvblten     = rvblten_p       , &
+                     rthblten   = rthblten_p   , rqvblten   = rqvblten_p   , rqcblten    = rqcblten_p      , &
+                     rqiblten   = rqiblten_p   , rqsblten   = rqsblten_p   , rncblten    = rncblten_p      , &
+                     rniblten   = rniblten_p   , rnifablten = rnifablten_p , rnwfablten  = rnwfablten_p    , &
+                     edmf_a     = edmfa_p      , edmf_w     = edmfw_p      , edmf_qt     = edmfqt_p        , &
+                     edmf_thl   = edmfthl_p    , edmf_ent   = edmfent_p    , edmf_qc     = edmfqc_p        , &
+                     sub_thl    = subthl_p     , sub_sqv    = subqv_p      , det_thl     = detthl_p        , &
+                     det_sqv    = detqv_p      , exch_h     = kzh_p        , exch_m      = kzm_p           , &
+                     qke        = qke_p        , qwt        = qwt_p        , qshear      = qshear_p        , &
+                     qbuoy      = qbuoy_p      , qdiss      = qdiss_p      , sh3d        = sh3d_p          , &
+                     sm3d       = sm3d_p       , spp_pbl    = spp_pbl      , pattern_spp = pattern_spp_pbl , &
+                     do_restart         = config_do_restart   ,                                              &
+                     do_DAcycling       = config_do_DAcycling ,                                              &
+                     initflag           = initflag            ,                                              &
+                     bl_mynn_tkeadvect  = bl_mynn_tkeadvect   ,                                              &
+                     bl_mynn_tkebudget  = bl_mynn_tkebudget   ,                                              &
+                     bl_mynn_cloudpdf   = bl_mynn_cloudpdf    ,                                              &
+                     bl_mynn_mixlength  = bl_mynn_mixlength   ,                                              &
+                     bl_mynn_closure    = bl_mynn_closure     ,                                              &
+                     bl_mynn_stfunc     = bl_mynn_stfunc      ,                                              &
+                     bl_mynn_topdown    = bl_mynn_topdown     ,                                              &
+                     bl_mynn_scaleaware = bl_mynn_scaleaware  ,                                              &
+                     bl_mynn_dheat_opt  = bl_mynn_dheat_opt   ,                                              &
+                     bl_mynn_edmf       = bl_mynn_edmf        ,                                              &
+                     bl_mynn_edmf_dd    = bl_mynn_edmf_dd     ,                                              &
+                     bl_mynn_edmf_mom   = bl_mynn_edmf_mom    ,                                              &
+                     bl_mynn_edmf_tke   = bl_mynn_edmf_tke    ,                                              &
+                     bl_mynn_output     = bl_mynn_edmf_output ,                                              &
+                     bl_mynn_mixscalars = bl_mynn_mixscalars  ,                                              &
+                     bl_mynn_cloudmix   = bl_mynn_cloudmix    ,                                              &
+                     bl_mynn_mixqt      = bl_mynn_mixqt       ,                                              &
+                     ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,                 &
+                     ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,                 &
+                     its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte ,                 &
+                     errmsg = errmsg , errflg = errflg                                                       &
+                             )
+       enddo
        call mpas_timer_stop('bl_mynn')
 !      call mpas_log_write('--- exit subroutine mynn_bl_driver:')
 !      call mpas_log_write(' ')
@@ -966,7 +989,7 @@
  end select pbl_select
 
 !copy local arrays to MPAS grid:
- call pbl_to_MPAS(configs,diag_physics,tend_physics,its,ite)
+ call pbl_to_MPAS(configs,diag_physics,tend_physics,jts,jte)
 
 !call mpas_log_write('--- end subroutine driver_pbl.')
 

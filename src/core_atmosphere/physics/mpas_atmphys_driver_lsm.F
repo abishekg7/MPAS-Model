@@ -265,7 +265,7 @@
  end subroutine deallocate_lsm
 
 !=================================================================================================================
- subroutine lsm_from_MPAS(configs,mesh,diag_physics,sfc_input,its,ite)
+ subroutine lsm_from_MPAS(configs,mesh,diag_physics,sfc_input,jts,jte)
 !=================================================================================================================
 
 !input arguments:
@@ -273,7 +273,8 @@
  type(mpas_pool_type),intent(in):: mesh
  type(mpas_pool_type),intent(inout):: diag_physics
  type(mpas_pool_type),intent(inout):: sfc_input
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !local pointers:
  character(len=StrKIND),pointer:: config_microp_scheme,    &
@@ -358,70 +359,72 @@
 !In Registry.xml, dzs is a function of nCells. In the Noah lsm scheme, dzs is independent
 !of cell locations:
  do n = 1,num_soils
-    dzs_p(n) = dzs(n,its)
+    dzs_p(n) = dzs(n,1)
  enddo
 
  do j = jts,jte
  do n = 1,num_soils
- do i = its,ite
-    sh2o_p(i,n,j)   = sh2o(n,i)
-    smcrel_p(i,n,j) = smcrel(n,i)
-    smois_p(i,n,j)  = smois(n,i)
-    tslb_p(i,n,j)   = tslb(n,i)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    sh2o_p(i,n,j)   = sh2o(n,iCell)
+    smcrel_p(i,n,j) = smcrel(n,iCell)
+    smois_p(i,n,j)  = smois(n,iCell)
+    tslb_p(i,n,j)   = tslb(n,iCell)
  enddo
  enddo
  enddo
 
  do j = jts,jte
- do i = its,ite
-    acsnom_p(i,j)     = acsnom(i)
-    acsnow_p(i,j)     = acsnow(i)
-    canwat_p(i,j)     = canwat(i)
-    chs_p(i,j)        = chs(i)
-    chs2_p(i,j)       = chs2(i)
-    chklowq_p(i,j)    = chklowq(i)
-    cpm_p(i,j)        = cpm(i)
-    cqs2_p(i,j)       = cqs2(i)
-    glw_p(i,j)        = glw(i)
-    grdflx_p(i,j)     = grdflx(i)
-    gsw_p(i,j)        = gsw(i)
-    hfx_p(i,j)        = hfx(i)
-    lai_p(i,j)        = lai(i)
-    lh_p(i,j)         = lh(i)
-    noahres_p(i,j)    = noahres(i)
-    potevp_p(i,j)     = potevp(i)
-    qfx_p(i,j)        = qfx(i)
-    qgh_p(i,j)        = qgh(i)
-    qsfc_p(i,j)       = qsfc(i)
-    br_p(i,j)         = br(i)
-    sfc_albedo_p(i,j) = sfc_albedo(i)
-    sfc_emibck_p(i,j) = sfc_emibck(i)
-    sfc_emiss_p(i,j)  = sfc_emiss(i)
-    sfcrunoff_p(i,j)  = sfcrunoff(i)
-    smstav_p(i,j)     = smstav(i)
-    smstot_p(i,j)     = smstot(i)
-    snotime_p(i,j)    = snotime(i)
-    snopcx_p(i,j)     = snopcx(i)
-    swddif_p(i,j)     = swddif(i)
-    swddir_p(i,j)     = swddir(i)
-    udrunoff_p(i,j)   = udrunoff(i)
-    z0_p(i,j)         = z0(i)
-    znt_p(i,j)        = znt(i)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    acsnom_p(i,j)     = acsnom(iCell)
+    acsnow_p(i,j)     = acsnow(iCell)
+    canwat_p(i,j)     = canwat(iCell)
+    chs_p(i,j)        = chs(iCell)
+    chs2_p(i,j)       = chs2(iCell)
+    chklowq_p(i,j)    = chklowq(iCell)
+    cpm_p(i,j)        = cpm(iCell)
+    cqs2_p(i,j)       = cqs2(iCell)
+    glw_p(i,j)        = glw(iCell)
+    grdflx_p(i,j)     = grdflx(iCell)
+    gsw_p(i,j)        = gsw(iCell)
+    hfx_p(i,j)        = hfx(iCell)
+    lai_p(i,j)        = lai(iCell)
+    lh_p(i,j)         = lh(iCell)
+    noahres_p(i,j)    = noahres(iCell)
+    potevp_p(i,j)     = potevp(iCell)
+    qfx_p(i,j)        = qfx(iCell)
+    qgh_p(i,j)        = qgh(iCell)
+    qsfc_p(i,j)       = qsfc(iCell)
+    br_p(i,j)         = br(iCell)
+    sfc_albedo_p(i,j) = sfc_albedo(iCell)
+    sfc_emibck_p(i,j) = sfc_emibck(iCell)
+    sfc_emiss_p(i,j)  = sfc_emiss(iCell)
+    sfcrunoff_p(i,j)  = sfcrunoff(iCell)
+    smstav_p(i,j)     = smstav(iCell)
+    smstot_p(i,j)     = smstot(iCell)
+    snotime_p(i,j)    = snotime(iCell)
+    snopcx_p(i,j)     = snopcx(iCell)
+    swddif_p(i,j)     = swddif(iCell)
+    swddir_p(i,j)     = swddir(iCell)
+    udrunoff_p(i,j)   = udrunoff(iCell)
+    z0_p(i,j)         = z0(iCell)
+    znt_p(i,j)        = znt(iCell)
 
-    isltyp_p(i,j)     = isltyp(i)
-    ivgtyp_p(i,j)     = ivgtyp(i)
-    shdmin_p(i,j)     = shdmin(i)
-    shdmax_p(i,j)     = shdmax(i)
-    snoalb_p(i,j)     = snoalb(i)
-    sfc_albbck_p(i,j) = sfc_albbck(i)
-    snow_p(i,j)       = snow(i)
-    snowc_p(i,j)      = snowc(i)
-    snowh_p(i,j)      = snowh(i)
-    tmn_p(i,j)        = tmn(i)
-    tsk_p(i,j)        = skintemp(i)
-    vegfra_p(i,j)     = vegfra(i)
-    xice_p(i,j)       = xice(i)
-    xland_p(i,j)      = xland(i)
+    isltyp_p(i,j)     = isltyp(iCell)
+    ivgtyp_p(i,j)     = ivgtyp(iCell)
+    shdmin_p(i,j)     = shdmin(iCell)
+    shdmax_p(i,j)     = shdmax(iCell)
+    snoalb_p(i,j)     = snoalb(iCell)
+    sfc_albbck_p(i,j) = sfc_albbck(iCell)
+    snow_p(i,j)       = snow(iCell)
+    snowc_p(i,j)      = snowc(iCell)
+    snowh_p(i,j)      = snowh(iCell)
+    tmn_p(i,j)        = tmn(iCell)
+    tsk_p(i,j)        = skintemp(iCell)
+    vegfra_p(i,j)     = vegfra(iCell)
+    xice_p(i,j)       = xice(iCell)
+    xland_p(i,j)      = xland(iCell)
 
     qz0_p(i,j)        = 0._RKIND
 
@@ -440,7 +443,8 @@
  enddo
 
  do j = jts,jte
- do i = its,ite
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
     sr_p(i,j)     = 0._RKIND
     rainbl_p(i,j) = 0._RKIND
  enddo
@@ -451,9 +455,10 @@
     call mpas_pool_get_array(diag_physics,'rainncv',rainncv)
 
     do j = jts,jte
-    do i = its,ite
-       sr_p(i,j) = sr(i)
-       rainbl_p(i,j) = rainbl_p(i,j) + rainncv(i)
+    do i = its,ite_blk(j)
+       iCell = i + (j-1)*ime
+       sr_p(i,j) = sr(iCell)
+       rainbl_p(i,j) = rainbl_p(i,j) + rainncv(iCell)
     enddo
     enddo
  endif
@@ -461,22 +466,24 @@
     call mpas_pool_get_array(diag_physics,'raincv',raincv)
 
     do j = jts,jte
-    do i = its,ite
-       rainbl_p(i,j) = rainbl_p(i,j) + raincv(i)
+    do i = its,ite_blk(j)
+       iCell = i + (j-1)*ime
+       rainbl_p(i,j) = rainbl_p(i,j) + raincv(iCell)
     enddo
     enddo
  endif
 
  do j = jts,jte
- do i = its,ite
-    swdown_p(i,j) = gsw(i) / (1._RKIND - sfc_albedo(i))
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    swdown_p(i,j) = gsw(iCell) / (1._RKIND - sfc_albedo(iCell))
  enddo
  enddo
 
  end subroutine lsm_from_MPAS
  
 !=================================================================================================================
- subroutine lsm_to_MPAS(configs,mesh,diag_physics,sfc_input,its,ite)
+ subroutine lsm_to_MPAS(configs,mesh,diag_physics,sfc_input,jts,jte)
 !=================================================================================================================
 
 !input arguments:
@@ -485,7 +492,8 @@
  type(mpas_pool_type),intent(inout):: diag_physics
  type(mpas_pool_type),intent(inout):: sfc_input
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !local pointers:
  character(len=StrKIND),pointer:: config_microp_scheme
@@ -564,59 +572,61 @@
 
  do j = jts,jte
  do n = 1,num_soils
- do i = its,ite
-    sh2o(n,i)   = sh2o_p(i,n,j)
-    smcrel(n,i) = smcrel_p(i,n,j)
-    smois(n,i)  = smois_p(i,n,j)
-    tslb(n,i)   = tslb_p(i,n,j)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    sh2o(n,iCell)   = sh2o_p(i,n,j)
+    smcrel(n,iCell) = smcrel_p(i,n,j)
+    smois(n,iCell)  = smois_p(i,n,j)
+    tslb(n,iCell)   = tslb_p(i,n,j)
  enddo
  enddo
  enddo
 
  do j = jts,jte
- do i = its,ite
-    acsnom(i)     = acsnom_p(i,j)
-    acsnow(i)     = acsnow_p(i,j)
-    canwat(i)     = canwat_p(i,j)
-    chs(i)        = chs_p(i,j)
-    chs2(i)       = chs2_p(i,j)
-    chklowq(i)    = chklowq_p(i,j)
-    cpm(i)        = cpm_p(i,j)
-    cqs2(i)       = cqs2_p(i,j)
-    glw(i)        = glw_p(i,j)
-    grdflx(i)     = grdflx_p(i,j)
-    gsw(i)        = gsw_p(i,j)
-    hfx(i)        = hfx_p(i,j)
-    lai(i)        = lai_p(i,j)
-    lh(i)         = lh_p(i,j)
-    noahres(i)    = noahres_p(i,j)
-    potevp(i)     = potevp_p(i,j)
-    qfx(i)        = qfx_p(i,j)
-    qgh(i)        = qgh_p(i,j)
-    qsfc(i)       = qsfc_p(i,j)
-    br(i)         = br_p(i,j)
-    sfc_albedo(i) = sfc_albedo_p(i,j)
-    sfc_emibck(i) = sfc_emibck_p(i,j)
-    sfc_emiss(i)  = sfc_emiss_p(i,j)
-    sfcrunoff(i)  = sfcrunoff_p(i,j)
-    smstav(i)     = smstav_p(i,j)
-    smstot(i)     = smstot_p(i,j)
-    snotime(i)    = snotime_p(i,j)
-    snopcx(i)     = snopcx_p(i,j)
-    udrunoff(i)   = udrunoff_p(i,j)
-    z0(i)         = z0_p(i,j)
-    znt(i)        = znt_p(i,j)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    acsnom(iCell)     = acsnom_p(i,j)
+    acsnow(iCell)     = acsnow_p(i,j)
+    canwat(iCell)     = canwat_p(i,j)
+    chs(iCell)        = chs_p(i,j)
+    chs2(iCell)       = chs2_p(i,j)
+    chklowq(iCell)    = chklowq_p(i,j)
+    cpm(iCell)        = cpm_p(i,j)
+    cqs2(iCell)       = cqs2_p(i,j)
+    glw(iCell)        = glw_p(i,j)
+    grdflx(iCell)     = grdflx_p(i,j)
+    gsw(iCell)        = gsw_p(i,j)
+    hfx(iCell)        = hfx_p(i,j)
+    lai(iCell)        = lai_p(i,j)
+    lh(iCell)         = lh_p(i,j)
+    noahres(iCell)    = noahres_p(i,j)
+    potevp(iCell)     = potevp_p(i,j)
+    qfx(iCell)        = qfx_p(i,j)
+    qgh(iCell)        = qgh_p(i,j)
+    qsfc(iCell)       = qsfc_p(i,j)
+    br(iCell)         = br_p(i,j)
+    sfc_albedo(iCell) = sfc_albedo_p(i,j)
+    sfc_emibck(iCell) = sfc_emibck_p(i,j)
+    sfc_emiss(iCell)  = sfc_emiss_p(i,j)
+    sfcrunoff(iCell)  = sfcrunoff_p(i,j)
+    smstav(iCell)     = smstav_p(i,j)
+    smstot(iCell)     = smstot_p(i,j)
+    snotime(iCell)    = snotime_p(i,j)
+    snopcx(iCell)     = snopcx_p(i,j)
+    udrunoff(iCell)   = udrunoff_p(i,j)
+    z0(iCell)         = z0_p(i,j)
+    znt(iCell)        = znt_p(i,j)
 
-    snoalb(i)     = snoalb_p(i,j)
-    sfc_albbck(i) = sfc_albbck_p(i,j)
-    snow(i)       = snow_p(i,j)
-    snowc(i)      = snowc_p(i,j)
-    snowh(i)      = snowh_p(i,j)
-    skintemp(i)   = tsk_p(i,j)
-    tmn(i)        = tmn_p(i,j)
-    vegfra(i)     = vegfra_p(i,j)
-    xice(i)       = xice_p(i,j)
-    xland(i)      = xland_p(i,j)
+    snoalb(iCell)     = snoalb_p(i,j)
+    sfc_albbck(iCell) = sfc_albbck_p(i,j)
+    snow(iCell)       = snow_p(i,j)
+    snowc(iCell)      = snowc_p(i,j)
+    snowh(iCell)      = snowh_p(i,j)
+    skintemp(iCell)   = tsk_p(i,j)
+    tmn(iCell)        = tmn_p(i,j)
+    vegfra(iCell)     = vegfra_p(i,j)
+    xice(iCell)       = xice_p(i,j)
+    xland(iCell)      = xland_p(i,j)
  enddo
  enddo
 
@@ -624,8 +634,9 @@
     call mpas_pool_get_array(diag_physics,'sr',sr) 
 
     do j = jts,jte
-    do i = its,ite
-       sr(i) = sr_p(i,j)
+    do i = its,ite_blk(j)
+       iCell = i + (j-1)*ime
+       sr(iCell) = sr_p(i,j)
     enddo
     enddo
  endif
@@ -664,14 +675,16 @@
  end subroutine init_lsm
 
 !=================================================================================================================
- subroutine driver_lsm(itimestep,configs,mesh,diag_physics,sfc_input,its,ite)
+ subroutine driver_lsm(itimestep,configs,mesh,diag_physics,sfc_input,jts,jte)
 !=================================================================================================================
 
 !input arguments:
  type(mpas_pool_type),intent(in):: mesh
  type(mpas_pool_type),intent(in):: configs
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
+ integer:: jb      !block of the physics grid passed to the parameterization.
  integer,intent(in):: itimestep
 
 !inout arguments:
@@ -694,7 +707,7 @@
  call mpas_pool_get_array(sfc_input,'isice' ,isice )
 
 !copy MPAS arrays to local arrays:
- call lsm_from_MPAS(configs,mesh,diag_physics,sfc_input,its,ite)
+ call lsm_from_MPAS(configs,mesh,diag_physics,sfc_input,jts,jte)
 !write(0,*) '--- end lsm_from_MPAS'
 
 !call to land-surface scheme:
@@ -702,51 +715,53 @@
 
     case("sf_noah")
        call mpas_timer_start('sf_noah')
-       call lsm( &
-                dz8w        = dz_p        , p8w3d       = pres2_hyd_p  , t3d       = t_p          , &
-                qv3d        = qv_p        , xland       = xland_p      , xice      = xice_p       , &
-                ivgtyp      = ivgtyp_p    , isltyp      = isltyp_p     , tmn       = tmn_p        , &
-                vegfra      = vegfra_p    , shdmin      = shdmin_p     , shdmax    = shdmax_p     , &
-                snoalb      = snoalb_p    , glw         = glw_p        , gsw       = gsw_p        , &
-                swdown      = swdown_p    , rainbl      = rainbl_p     , embck     = sfc_emibck_p , &
-                sr          = sr_p        , qgh         = qgh_p        , cpm       = cpm_p        , &
-                qz0         = qz0_p       , tsk         = tsk_p        , hfx       = hfx_p        , &
-                qfx         = qfx_p       , lh          = lh_p         , grdflx    = grdflx_p     , &
-                qsfc        = qsfc_p      , cqs2        = cqs2_p       , chs       = chs_p        , &
-                chs2        = chs2_p      , snow        = snow_p       , snowc     = snowc_p      , &
-                snowh       = snowh_p     , canwat      = canwat_p     , smstav    = smstav_p     , &
-                smstot      = smstot_p    , sfcrunoff   = sfcrunoff_p  , udrunoff  = udrunoff_p   , &
-                acsnom      = acsnom_p    , acsnow      = acsnow_p     , snotime   = snotime_p    , &
-                snopcx      = snopcx_p    , emiss       = sfc_emiss_p  , rib       = br_p         , &
-                potevp      = potevp_p    , albedo      = sfc_albedo_p , albbck    = sfc_albbck_p , &
-                z0          = z0_p        , znt         = znt_p        , lai       = lai_p        , &
-                noahres     = noahres_p   , chklowq     = chklowq_p    , sh2o      = sh2o_p       , &
-                smois       = smois_p     , tslb        = tslb_p       , smcrel    = smcrel_p     , &
-                dzs         = dzs_p       , isurban     = isurban      , isice     = isice        , &
-                rovcp       = rcp         , dt          = dt_pbl       , myj       = myj          , &
-                itimestep   = itimestep   , frpcpn      = frpcpn       , rdlai2d   = rdlai2d      , &
-                opt_thcnd   = opt_thcnd   , ua_phys     = ua_phys      , flx4_2d   = flxsnow_p    , &
-                fvb_2d      = fvbsnow_p   , fbur_2d     = fbursnow_p   , fgsn_2d   = fgsnsnow_p   , &
-                utype_urb2d = utype_urb_p , frc_urb2d   = frc_urb_p    , ust_urb2d = ust_urb_p    , &
-                swddir      = swddir_p    , swddif      = swddif_p     , fasdas    = fasdas       , &
-                julian      = 0           , julyr       = 0            ,                            &
-                num_soil_layers  = num_soils         ,                                              &
-                xice_threshold   = xice_threshold    ,                                              &
-                usemonalb        = config_sfc_albedo ,                                              &
-                mminlu           = mminlu            ,                                              &
-                sf_urban_physics = sf_urban_physics  ,                                              &
-                num_roof_layers  = nurb , num_wall_layers = nurb  ,                                 &
-                num_road_layers  = nurb , num_urban_hi    = nurb  ,                                 &
-                num_urban_ndm    = nurb , urban_map_zrd   = nurb  ,                                 &
-                urban_map_zwd    = nurb , urban_map_gd    = nurb  ,                                 &
-                urban_map_zd     = nurb , urban_map_zdf   = nurb  ,                                 &
-                urban_map_bd     = nurb , urban_map_wd    = nurb  ,                                 &
-                urban_map_gbd    = nurb , urban_map_fbd   = nurb  ,                                 &
-                urban_map_zgrd   = nurb ,                                                           &
-                ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,             &
-                ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,             &
-                its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte               &
-               )
+       do jb = jts,jte
+          call lsm( &
+                   dz8w        = dz_p        , p8w3d       = pres2_hyd_p  , t3d       = t_p          , &
+                   qv3d        = qv_p        , xland       = xland_p      , xice      = xice_p       , &
+                   ivgtyp      = ivgtyp_p    , isltyp      = isltyp_p     , tmn       = tmn_p        , &
+                   vegfra      = vegfra_p    , shdmin      = shdmin_p     , shdmax    = shdmax_p     , &
+                   snoalb      = snoalb_p    , glw         = glw_p        , gsw       = gsw_p        , &
+                   swdown      = swdown_p    , rainbl      = rainbl_p     , embck     = sfc_emibck_p , &
+                   sr          = sr_p        , qgh         = qgh_p        , cpm       = cpm_p        , &
+                   qz0         = qz0_p       , tsk         = tsk_p        , hfx       = hfx_p        , &
+                   qfx         = qfx_p       , lh          = lh_p         , grdflx    = grdflx_p     , &
+                   qsfc        = qsfc_p      , cqs2        = cqs2_p       , chs       = chs_p        , &
+                   chs2        = chs2_p      , snow        = snow_p       , snowc     = snowc_p      , &
+                   snowh       = snowh_p     , canwat      = canwat_p     , smstav    = smstav_p     , &
+                   smstot      = smstot_p    , sfcrunoff   = sfcrunoff_p  , udrunoff  = udrunoff_p   , &
+                   acsnom      = acsnom_p    , acsnow      = acsnow_p     , snotime   = snotime_p    , &
+                   snopcx      = snopcx_p    , emiss       = sfc_emiss_p  , rib       = br_p         , &
+                   potevp      = potevp_p    , albedo      = sfc_albedo_p , albbck    = sfc_albbck_p , &
+                   z0          = z0_p        , znt         = znt_p        , lai       = lai_p        , &
+                   noahres     = noahres_p   , chklowq     = chklowq_p    , sh2o      = sh2o_p       , &
+                   smois       = smois_p     , tslb        = tslb_p       , smcrel    = smcrel_p     , &
+                   dzs         = dzs_p       , isurban     = isurban      , isice     = isice        , &
+                   rovcp       = rcp         , dt          = dt_pbl       , myj       = myj          , &
+                   itimestep   = itimestep   , frpcpn      = frpcpn       , rdlai2d   = rdlai2d      , &
+                   opt_thcnd   = opt_thcnd   , ua_phys     = ua_phys      , flx4_2d   = flxsnow_p    , &
+                   fvb_2d      = fvbsnow_p   , fbur_2d     = fbursnow_p   , fgsn_2d   = fgsnsnow_p   , &
+                   utype_urb2d = utype_urb_p , frc_urb2d   = frc_urb_p    , ust_urb2d = ust_urb_p    , &
+                   swddir      = swddir_p    , swddif      = swddif_p     , fasdas    = fasdas       , &
+                   julian      = 0           , julyr       = 0            ,                            &
+                   num_soil_layers  = num_soils         ,                                              &
+                   xice_threshold   = xice_threshold    ,                                              &
+                   usemonalb        = config_sfc_albedo ,                                              &
+                   mminlu           = mminlu            ,                                              &
+                   sf_urban_physics = sf_urban_physics  ,                                              &
+                   num_roof_layers  = nurb , num_wall_layers = nurb  ,                                 &
+                   num_road_layers  = nurb , num_urban_hi    = nurb  ,                                 &
+                   num_urban_ndm    = nurb , urban_map_zrd   = nurb  ,                                 &
+                   urban_map_zwd    = nurb , urban_map_gd    = nurb  ,                                 &
+                   urban_map_zd     = nurb , urban_map_zdf   = nurb  ,                                 &
+                   urban_map_bd     = nurb , urban_map_wd    = nurb  ,                                 &
+                   urban_map_gbd    = nurb , urban_map_fbd   = nurb  ,                                 &
+                   urban_map_zgrd   = nurb ,                                                           &
+                   ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde ,             &
+                   ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme ,             &
+                   its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte               &
+                  )
+       enddo
        call mpas_timer_stop('sf_noah')
 
     case default
@@ -754,7 +769,7 @@
  end select lsm_select
 
 !copy local arrays to MPAS grid:
- call lsm_to_MPAS(configs,mesh,diag_physics,sfc_input,its,ite)
+ call lsm_to_MPAS(configs,mesh,diag_physics,sfc_input,jts,jte)
 
 !call mpas_log_write('--- end subroutine driver_lsm.')
 

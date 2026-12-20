@@ -232,7 +232,7 @@
  end subroutine deallocate_forall_physics
 
 !=================================================================================================================
- subroutine MPAS_to_physics(configs,mesh,state,time_lev,diag,diag_physics,its,ite)
+ subroutine MPAS_to_physics(configs,mesh,state,time_lev,diag,diag_physics,jts,jte)
 !=================================================================================================================
 
 !input variables:
@@ -241,7 +241,8 @@
  type(mpas_pool_type),intent(in):: state
  type(mpas_pool_type),intent(in):: diag
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
  integer,intent(in):: time_lev
 
 !inout variables:
@@ -324,31 +325,32 @@
 
  do j = jts, jte
  do k = kts, kte
- do i = its, ite
+ do i = its, ite_blk(j)
+    iCell = i + (j-1)*ime
 
     !water vapor and moist arrays:
-    qv_p(i,k,j) = max(0.,qv(k,i))
-    qc_p(i,k,j) = max(0.,qc(k,i))
-    qr_p(i,k,j) = max(0.,qr(k,i))
-    qi_p(i,k,j) = max(0.,qi(k,i))
-    qs_p(i,k,j) = max(0.,qs(k,i))
-    qg_p(i,k,j) = max(0.,qg(k,i))
+    qv_p(i,k,j) = max(0.,qv(k,iCell))
+    qc_p(i,k,j) = max(0.,qc(k,iCell))
+    qr_p(i,k,j) = max(0.,qr(k,iCell))
+    qi_p(i,k,j) = max(0.,qi(k,iCell))
+    qs_p(i,k,j) = max(0.,qs(k,iCell))
+    qg_p(i,k,j) = max(0.,qg(k,iCell))
 
     !arrays located at theta points:
-    u_p(i,k,j) = u(k,i)
-    v_p(i,k,j) = v(k,i)
+    u_p(i,k,j) = u(k,iCell)
+    v_p(i,k,j) = v(k,iCell)
 
-    zz_p(i,k,j)  = zz(k,i)
-    rho_p(i,k,j) = zz(k,i) * rho_zz(k,i)
+    zz_p(i,k,j)  = zz(k,iCell)
+    rho_p(i,k,j) = zz(k,iCell) * rho_zz(k,iCell)
     rho_p(i,k,j) = rho_p(i,k,j)*(1._RKIND + qv_p(i,k,j))
-    th_p(i,k,j)  = theta_m(k,i) / (1._RKIND + R_v/R_d * qv_p(i,k,j))
-    t_p(i,k,j)   = th_p(i,k,j)*exner(k,i)
+    th_p(i,k,j)  = theta_m(k,iCell) / (1._RKIND + R_v/R_d * qv_p(i,k,j))
+    t_p(i,k,j)   = th_p(i,k,j)*exner(k,iCell)
 
-    pi_p(i,k,j)   = exner(k,i)
-    pres_p(i,k,j) = pressure_p(k,i) + pressure_b(k,i)
+    pi_p(i,k,j)   = exner(k,iCell)
+    pres_p(i,k,j) = pressure_p(k,iCell) + pressure_b(k,iCell)
 
-    zmid_p(i,k,j) = 0.5*(zgrid(k+1,i)+zgrid(k,i))
-    dz_p(i,k,j)   = zgrid(k+1,i)-zgrid(k,i)
+    zmid_p(i,k,j) = 0.5*(zgrid(k+1,iCell)+zgrid(k,iCell))
+    dz_p(i,k,j)   = zgrid(k+1,iCell)-zgrid(k,iCell)
 
  enddo
  enddo
@@ -364,9 +366,10 @@
        nwfa => scalars(index_nwfa,:,:)
        do j = jts,jte
           do k = kts,kte
-             do i = its,ite
-                nifa_p(i,k,j) = max(0.,nifa(k,i))
-                nwfa_p(i,k,j) = max(0.,nwfa(k,i))
+             do i = its,ite_blk(j)
+                iCell = i + (j-1)*ime
+                nifa_p(i,k,j) = max(0.,nifa(k,iCell))
+                nwfa_p(i,k,j) = max(0.,nwfa(k,iCell))
              enddo
           enddo
        enddo
@@ -378,7 +381,8 @@
     case("bl_mynn")
        do j = jts,jte
           do k = kts,kte
-             do i = its,ite
+             do i = its,ite_blk(j)
+                iCell = i + (j-1)*ime
                 nc_p(i,k,j)   = 0._RKIND
                 ni_p(i,k,j)   = 0._RKIND
                 nifa_p(i,k,j) = 0._RKIND
@@ -393,8 +397,9 @@
           ni => scalars(index_ni,:,:)
           do j = jts,jte
              do k = kts,kte
-                do i = its,ite
-                   ni_p(i,k,j) = max(0.,ni(k,i))
+                do i = its,ite_blk(j)
+                   iCell = i + (j-1)*ime
+                   ni_p(i,k,j) = max(0.,ni(k,iCell))
                 enddo
              enddo
           enddo
@@ -412,10 +417,11 @@
           nwfa => scalars(index_nwfa,:,:)
           do j = jts,jte
              do k = kts,kte
-                do i = its,ite
-                   nc_p(i,k,j)   = max(0.,nc(k,i))
-                   nifa_p(i,k,j) = max(0.,nifa(k,i))
-                   nwfa_p(i,k,j) = max(0.,nwfa(k,i))
+                do i = its,ite_blk(j)
+                   iCell = i + (j-1)*ime
+                   nc_p(i,k,j)   = max(0.,nc(k,iCell))
+                   nifa_p(i,k,j) = max(0.,nifa(k,iCell))
+                   nwfa_p(i,k,j) = max(0.,nwfa(k,iCell))
                 enddo
              enddo
           enddo
@@ -426,21 +432,23 @@
 
 !calculation of the surface pressure using hydrostatic assumption down to the surface::
  do j = jts,jte
- do i = its,ite
-    tem1 = zgrid(2,i)-zgrid(1,i)
-    tem2 = zgrid(3,i)-zgrid(2,i)
-    rho1 = rho_zz(1,i) * zz(1,i) * (1. + qv_p(i,1,j))
-    rho2 = rho_zz(2,i) * zz(2,i) * (1. + qv_p(i,2,j))
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    tem1 = zgrid(2,iCell)-zgrid(1,iCell)
+    tem2 = zgrid(3,iCell)-zgrid(2,iCell)
+    rho1 = rho_zz(1,iCell) * zz(1,iCell) * (1. + qv_p(i,1,j))
+    rho2 = rho_zz(2,iCell) * zz(2,iCell) * (1. + qv_p(i,2,j))
 !   surface_pressure(i) = 0.5*gravity*(zgrid(2,i)-zgrid(1,i)) &
 !                   * (rho1 + 0.5*(rho2-rho1)*tem1/(tem1+tem2))
-    surface_pressure(i) = 0.5*gravity*(zgrid(2,i)-zgrid(1,i)) &
+    surface_pressure(iCell) = 0.5*gravity*(zgrid(2,iCell)-zgrid(1,iCell)) &
                     * (rho1 - 0.5*(rho2-rho1)*tem1/(tem1+tem2))
-    surface_pressure(i) = surface_pressure(i) + pressure_p(1,i) + pressure_b(1,i)
+    surface_pressure(iCell) = surface_pressure(iCell) + pressure_p(1,iCell) + pressure_b(1,iCell)
  enddo
  
  do k = kts,kte
- do i = its,ite
-    znu_p(i,k,j)  = pres_p(i,k,j) / surface_pressure(i)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    znu_p(i,k,j)  = pres_p(i,k,j) / surface_pressure(iCell)
  enddo
  enddo
  enddo
@@ -448,9 +456,10 @@
 !arrays located at w points:
  do j = jts, jte
  do k = kts,kte+1
- do i = its,ite
-    w_p(i,k,j) = w(k,i)
-    z_p(i,k,j) = zgrid(k,i)
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    w_p(i,k,j) = w(k,iCell)
+    z_p(i,k,j) = zgrid(k,iCell)
  enddo
  enddo
  enddo
@@ -458,16 +467,17 @@
 !check that the pressure in the layer above the surface is greater than that in the layer
 !above it:
  do j = jts,jte
- do i = its,ite
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
     if(pres_p(i,1,j) .le. pres_p(i,2,j)) then
        call mpas_log_write('')
        call mpas_log_write('--- subroutine MPAS_to_phys - pressure(1) < pressure(2):')
        call mpas_log_write('i      =$i', intArgs=(/i/))
-       call mpas_log_write('latCell=$r', realArgs=(/latCell(i)/degrad/))
-       call mpas_log_write('lonCell=$r', realArgs=(/lonCell(i)/degrad/))
+       call mpas_log_write('latCell=$r', realArgs=(/latCell(iCell)/degrad/))
+       call mpas_log_write('lonCell=$r', realArgs=(/lonCell(iCell)/degrad/))
        do k = kts,kte
           call mpas_log_write('$i $i $i $r $r $r $r $r $r $r $r', intArgs=(/j,i,k/),&
-             realArgs=(/dz_p(i,k,j),pressure_b(k,i),pressure_p(k,i),pres_p(i,k,j), &
+             realArgs=(/dz_p(i,k,j),pressure_b(k,iCell),pressure_p(k,iCell),pres_p(i,k,j), &
                         rho_p(i,k,j),th_p(i,k,j),t_p(i,k,j),qv_p(i,k,j)/))
        enddo
 !      call mpas_log_write('pressure increasing with height', messageType=MPAS_LOG_CRIT)
@@ -478,10 +488,11 @@
 !interpolation of pressure and temperature from theta points to w points:
  do j = jts,jte
  do k = kts+1,kte
- do i = its,ite
-    tem1 = 1./(zgrid(k+1,i)-zgrid(k-1,i))
-    fzm_p(i,k,j) = (zgrid(k,i)-zgrid(k-1,i)) * tem1
-    fzp_p(i,k,j) = (zgrid(k+1,i)-zgrid(k,i)) * tem1
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    tem1 = 1./(zgrid(k+1,iCell)-zgrid(k-1,iCell))
+    fzm_p(i,k,j) = (zgrid(k,iCell)-zgrid(k-1,iCell)) * tem1
+    fzp_p(i,k,j) = (zgrid(k+1,iCell)-zgrid(k,iCell)) * tem1
     t2_p(i,k,j)    = fzm_p(i,k,j)*t_p(i,k,j) + fzp_p(i,k,j)*t_p(i,k-1,j)
     pres2_p(i,k,j) = fzm_p(i,k,j)*pres_p(i,k,j) + fzp_p(i,k,j)*pres_p(i,k-1,j)
  enddo
@@ -493,10 +504,11 @@
 !in ./dyn_em/module_big_step_utilities.F):
  k = kte+1
  do j = jts,jte
- do i = its,ite
-    z0 = zgrid(k,i)
-    z1 = 0.5*(zgrid(k,i)+zgrid(k-1,i)) 
-    z2 = 0.5*(zgrid(k-1,i)+zgrid(k-2,i))
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    z0 = zgrid(k,iCell)
+    z1 = 0.5*(zgrid(k,iCell)+zgrid(k-1,iCell)) 
+    z2 = 0.5*(zgrid(k-1,iCell)+zgrid(k-2,iCell))
     w1 = (z0-z2)/(z1-z2)
     w2 = 1.-w1
     t2_p(i,k,j) = w1*t_p(i,k-1,j) + w2*t_p(i,k-2,j)
@@ -509,22 +521,24 @@
 !pressures in the 2 layers above the surface, as was originally done:
  k = kts
  do j = jts,jte
- do i = its,ite
-    z0 = zgrid(k,i)
-    z1 = 0.5*(zgrid(k,i)+zgrid(k+1,i)) 
-    z2 = 0.5*(zgrid(k+1,i)+zgrid(k+2,i))
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    z0 = zgrid(k,iCell)
+    z1 = 0.5*(zgrid(k,iCell)+zgrid(k+1,iCell)) 
+    z2 = 0.5*(zgrid(k+1,iCell)+zgrid(k+2,iCell))
     w1 = (z0-z2)/(z1-z2)
     w2 = 1.-w1
     t2_p(i,k,j)    = w1*t_p(i,k,j)+w2*t_p(i,k+1,j)
     pres2_p(i,k,j) = w1*pres_p(i,k,j)+w2*pres_p(i,k+1,j)
 !   psfc_p(i,j) = pres2_p(i,k,j)
-    psfc_p(i,j) = surface_pressure(i)
+    psfc_p(i,j) = surface_pressure(iCell)
  enddo
  enddo
 
 !calculation of the hydrostatic pressure:
  do j = jts,jte
- do i = its,ite
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
     !pressure at w-points:
     k = kte+1
     pres2_hyd_p(i,k,j)  = pres2_p(i,k,j)
@@ -551,8 +565,9 @@
 
 !save the model-top pressure:
  do j = jts,jte
- do i = its,ite
-    plrad(i) = pres2_p(i,kte+1,j) 
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    plrad(iCell) = pres2_p(i,kte+1,j) 
  enddo
  enddo
 
@@ -595,7 +610,7 @@
 end subroutine pre_microphysics
 
 !=================================================================================================================
- subroutine microphysics_from_MPAS(configs,mesh,state,time_lev,diag,diag_physics,tend_physics,its,ite)
+ subroutine microphysics_from_MPAS(configs,mesh,state,time_lev,diag,diag_physics,tend_physics,jts,jte)
 !=================================================================================================================
 
 !input variables:
@@ -605,7 +620,8 @@ end subroutine pre_microphysics
  type(mpas_pool_type),intent(in):: diag
  type(mpas_pool_type),intent(in):: diag_physics
 
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
  integer:: time_lev
 
 !inout variables:
@@ -656,20 +672,21 @@ end subroutine pre_microphysics
 !initialize variables needed in the cloud microphysics schemes:
  do j = jts, jte
  do k = kts, kte
- do i = its, ite
-    qv_p(i,k,j) = qv(k,i)
-    qc_p(i,k,j) = qc(k,i)
-    qr_p(i,k,j) = qr(k,i)
+ do i = its, ite_blk(j)
+    iCell = i + (j-1)*ime
+    qv_p(i,k,j) = qv(k,iCell)
+    qc_p(i,k,j) = qc(k,iCell)
+    qr_p(i,k,j) = qr(k,iCell)
 
-    rho_p(i,k,j)  = zz(k,i) * rho_zz(k,i)
-    th_p(i,k,j)   = theta_m(k,i) / (1._RKIND + R_v/R_d * max(0._RKIND,qv_p(i,k,j)))
+    rho_p(i,k,j)  = zz(k,iCell) * rho_zz(k,iCell)
+    th_p(i,k,j)   = theta_m(k,iCell) / (1._RKIND + R_v/R_d * max(0._RKIND,qv_p(i,k,j)))
 
-    pi_p(i,k,j)   = exner(k,i)
-    pres_p(i,k,j) = pressure_b(k,i) + pressure_p(k,i)
+    pi_p(i,k,j)   = exner(k,iCell)
+    pres_p(i,k,j) = pressure_b(k,iCell) + pressure_p(k,iCell)
 
-    z_p(i,k,j)    = zgrid(k,i)
-    dz_p(i,k,j)   = zgrid(k+1,i) - zgrid(k,i)
-    w_p(i,k,j)    = w(k,i)
+    z_p(i,k,j)    = zgrid(k,iCell)
+    dz_p(i,k,j)   = zgrid(k+1,iCell) - zgrid(k,iCell)
+    w_p(i,k,j)    = w(k,iCell)
  enddo
  enddo
  enddo
@@ -692,16 +709,17 @@ end subroutine pre_microphysics
 
        do j = jts, jte
        do k = kts, kte
-       do i = its, ite
-          qi_p(i,k,j) = qi(k,i)
-          qs_p(i,k,j) = qs(k,i)
-          qg_p(i,k,j) = qg(k,i)
+       do i = its, ite_blk(j)
+          iCell = i + (j-1)*ime
+          qi_p(i,k,j) = qi(k,iCell)
+          qs_p(i,k,j) = qs(k,iCell)
+          qg_p(i,k,j) = qg(k,iCell)
 
-          rainprod_p(i,k,j) = rainprod(k,i)
-          evapprod_p(i,k,j) = evapprod(k,i)
-          recloud_p(i,k,j)  = re_cloud(k,i)
-          reice_p(i,k,j)    = re_ice(k,i)
-          resnow_p(i,k,j)   = re_snow(k,i)
+          rainprod_p(i,k,j) = rainprod(k,iCell)
+          evapprod_p(i,k,j) = evapprod(k,iCell)
+          recloud_p(i,k,j)  = re_cloud(k,iCell)
+          reice_p(i,k,j)    = re_ice(k,iCell)
+          resnow_p(i,k,j)   = re_snow(k,iCell)
        enddo
        enddo
        enddo
@@ -716,14 +734,16 @@ end subroutine pre_microphysics
              call mpas_pool_get_array(diag_physics,'nt_c',nt_c)
              call mpas_pool_get_array(diag_physics,'mu_c',mu_c)
              do j = jts,jte
-             do i = its,ite
-                muc_p(i,j) = mu_c(i)
-                ntc_p(i,j) = nt_c(i)
+             do i = its,ite_blk(j)
+                iCell = i + (j-1)*ime
+                muc_p(i,j) = mu_c(iCell)
+                ntc_p(i,j) = nt_c(iCell)
              enddo
              do k = kts, kte
-             do i = its, ite
-                ni_p(i,k,j) = ni(k,i)
-                nr_p(i,k,j) = nr(k,i)
+             do i = its, ite_blk(j)
+                iCell = i + (j-1)*ime
+                ni_p(i,k,j) = ni(k,iCell)
+                nr_p(i,k,j) = nr(k,iCell)
              enddo
              enddo
              enddo
@@ -740,15 +760,17 @@ end subroutine pre_microphysics
                 call mpas_pool_get_array(diag_physics,'nifa2d',nifa2d)
                 call mpas_pool_get_array(diag_physics,'nwfa2d',nwfa2d)
                 do j = jts,jte
-                do i = its,ite
-                   nifa2d_p(i,j) = nifa2d(i)
-                   nwfa2d_p(i,j) = nwfa2d(i)
+                do i = its,ite_blk(j)
+                   iCell = i + (j-1)*ime
+                   nifa2d_p(i,j) = nifa2d(iCell)
+                   nwfa2d_p(i,j) = nwfa2d(iCell)
                 enddo
                 do k = kts, kte
-                do i = its, ite
-                   nc_p(i,k,j) = nc(k,i)
-                   nifa_p(i,k,j) = nifa(k,i)
-                   nwfa_p(i,k,j) = nwfa(k,i)
+                do i = its, ite_blk(j)
+                   iCell = i + (j-1)*ime
+                   nc_p(i,k,j) = nc(k,iCell)
+                   nifa_p(i,k,j) = nifa(k,iCell)
+                   nwfa_p(i,k,j) = nwfa(k,iCell)
                 enddo
                 enddo
                 enddo
@@ -774,7 +796,7 @@ end subroutine pre_microphysics
        call mpas_pool_get_array(tend_physics,'rqgmpten',rqgmpten)
 
        do k = kts,kte
-       do i = its,ite
+       do i = (jts-1)*ime+1,min(jte*ime,ncells_phys)
           rthmpten(k,i) = theta_m(k,i)/(1._RKIND+R_v/R_d*max(0._RKIND,qv(k,i)))
           rqvmpten(k,i) = qv(k,i)
           rqcmpten(k,i) = qc(k,i)
@@ -791,7 +813,7 @@ end subroutine pre_microphysics
              call mpas_pool_get_array(tend_physics,'rnrmpten',rnrmpten)
 
              do k = kts,kte
-             do i = its,ite
+             do i = (jts-1)*ime+1,min(jte*ime,ncells_phys)
                 rnimpten(k,i) = ni(k,i)
                 rnrmpten(k,i) = nr(k,i)
              enddo
@@ -804,7 +826,7 @@ end subroutine pre_microphysics
                    call mpas_pool_get_array(tend_physics,'rnwfampten',rnwfampten)
 
                    do k = kts,kte
-                   do i = its,ite
+                   do i = (jts-1)*ime+1,min(jte*ime,ncells_phys)
                       rncmpten(k,i) = nc(k,i)
                       rnifampten(k,i) = nifa(k,i)
                       rnwfampten(k,i) = nwfa(k,i)
@@ -823,7 +845,7 @@ end subroutine pre_microphysics
  end subroutine microphysics_from_MPAS
 
 !=================================================================================================================
- subroutine microphysics_to_MPAS(configs,mesh,state,time_lev,diag,diag_physics,tend_physics,tend,its,ite)
+ subroutine microphysics_to_MPAS(configs,mesh,state,time_lev,diag,diag_physics,tend_physics,tend,jts,jte)
 !=================================================================================================================
 
 !input variables:
@@ -831,7 +853,8 @@ end subroutine pre_microphysics
  type(mpas_pool_type),intent(in):: mesh
 
  integer,intent(in):: time_lev
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !inout variables:
  type(mpas_pool_type),intent(inout):: state
@@ -902,32 +925,33 @@ end subroutine pre_microphysics
 !update variables needed in the dynamical core:
  do j = jts,jte
  do k = kts,mp_top_level
- do i = its,ite
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
 
     !initializes tendency of coupled potential temperature potential temperature, and
     !potential temperature heating rate from microphysics:
-    rt_diabatic_tend(k,i) = theta_m(k,i)
-    dtheta_dt_mp(k,i)     = theta_m(k,i)/(1._RKIND+rvord*qv(k,i))
+    rt_diabatic_tend(k,iCell) = theta_m(k,iCell)
+    dtheta_dt_mp(k,iCell)     = theta_m(k,iCell)/(1._RKIND+rvord*qv(k,iCell))
 
     !updates water vapor, cloud liquid water, rain mixing ratios, modified potential temperature,
     !tendency of coupled potential temperature, and potential temperature heating rate from microphysics:
-    qv(k,i) = qv_p(i,k,j)
-    qc(k,i) = qc_p(i,k,j)
-    qr(k,i) = qr_p(i,k,j)
+    qv(k,iCell) = qv_p(i,k,j)
+    qc(k,iCell) = qc_p(i,k,j)
+    qr(k,iCell) = qr_p(i,k,j)
 
-    theta_m(k,i) = th_p(i,k,j) * (1._RKIND+rvord*qv_p(i,k,j))
-    rt_diabatic_tend(k,i) = (theta_m(k,i) - rt_diabatic_tend(k,i))/dt_dyn
-    dtheta_dt_mp(k,i)     = (theta_m(k,i)/(1._RKIND+rvord*qv(k,i))-dtheta_dt_mp(k,i))/(dt_dyn)
+    theta_m(k,iCell) = th_p(i,k,j) * (1._RKIND+rvord*qv_p(i,k,j))
+    rt_diabatic_tend(k,iCell) = (theta_m(k,iCell) - rt_diabatic_tend(k,iCell))/dt_dyn
+    dtheta_dt_mp(k,iCell)     = (theta_m(k,iCell)/(1._RKIND+rvord*qv(k,iCell))-dtheta_dt_mp(k,iCell))/(dt_dyn)
 
     !density-weighted perturbation potential temperature:
-    rtheta_p(k,i) = rho_zz(k,i) * theta_m(k,i) - rtheta_b(k,i)
+    rtheta_p(k,iCell) = rho_zz(k,iCell) * theta_m(k,iCell) - rtheta_b(k,iCell)
 
     !exner function:
-    exner(k,i) = (zz(k,i)*(R_d/P0)*(rtheta_p(k,i)+rtheta_b(k,i)))**rcv
+    exner(k,iCell) = (zz(k,iCell)*(R_d/P0)*(rtheta_p(k,iCell)+rtheta_b(k,iCell)))**rcv
 
     !pertubation pressure:
-    pressure_p(k,i) = zz(k,i)*R_d*(exner(k,i)*rtheta_p(k,i) &
-                    + (exner(k,i)-exner_b(k,i))*rtheta_b(k,i))
+    pressure_p(k,iCell) = zz(k,iCell)*R_d*(exner(k,iCell)*rtheta_p(k,iCell) &
+                    + (exner(k,iCell)-exner_b(k,iCell))*rtheta_b(k,iCell))
 
  enddo
  enddo
@@ -936,7 +960,7 @@ end subroutine pre_microphysics
  ! no microphysics updates above mp_top_level
  ! why are we not applying this to theta and qv?
  if(kte .gt. mp_top_level) then
-    do i = its,ite
+    do i = (jts-1)*ime+1,min(jte*ime,ncells_phys)
     do k = mp_top_level+1,kte
        qc(k,i) = 0.
        qr(k,i) = 0.
@@ -947,19 +971,20 @@ end subroutine pre_microphysics
  
 !update surface pressure and calculates the surface pressure tendency:
  do j = jts,jte
- do i = its,ite
-    tem1 = zgrid(2,i)-zgrid(1,i)
-    tem2 = zgrid(3,i)-zgrid(2,i)
-    rho1 = rho_zz(1,i) * zz(1,i) * (1. + qv_p(i,1,j))
-    rho2 = rho_zz(2,i) * zz(2,i) * (1. + qv_p(i,2,j))
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
+    tem1 = zgrid(2,iCell)-zgrid(1,iCell)
+    tem2 = zgrid(3,iCell)-zgrid(2,iCell)
+    rho1 = rho_zz(1,iCell) * zz(1,iCell) * (1. + qv_p(i,1,j))
+    rho2 = rho_zz(2,iCell) * zz(2,iCell) * (1. + qv_p(i,2,j))
 
-    tend_sfc_pressure(i) = surface_pressure(i)
+    tend_sfc_pressure(iCell) = surface_pressure(iCell)
 !   surface_pressure(i)  = 0.5*gravity*(zgrid(2,i)-zgrid(1,i)) &
 !                        * (rho1 + 0.5*(rho2-rho1)*tem1/(tem1+tem2))
-    surface_pressure(i)  = 0.5*gravity*(zgrid(2,i)-zgrid(1,i)) &
+    surface_pressure(iCell)  = 0.5*gravity*(zgrid(2,iCell)-zgrid(1,iCell)) &
                          * (rho1 - 0.5*(rho2-rho1)*tem1/(tem1+tem2))
-    surface_pressure(i)  = surface_pressure(i) + pressure_p(1,i) + pressure_b(1,i)
-    tend_sfc_pressure(i)   = (surface_pressure(i)-tend_sfc_pressure(i)) / dt_dyn
+    surface_pressure(iCell)  = surface_pressure(iCell) + pressure_p(1,iCell) + pressure_b(1,iCell)
+    tend_sfc_pressure(iCell)   = (surface_pressure(iCell)-tend_sfc_pressure(iCell)) / dt_dyn
  enddo
  enddo
 
@@ -982,23 +1007,24 @@ end subroutine pre_microphysics
 
        do j = jts,jte
        do k = kts,mp_top_level
-       do i = its,ite
-          qi(k,i) = qi_p(i,k,j)
-          qs(k,i) = qs_p(i,k,j)
-          qg(k,i) = qg_p(i,k,j)
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
+          qi(k,iCell) = qi_p(i,k,j)
+          qs(k,iCell) = qs_p(i,k,j)
+          qg(k,iCell) = qg_p(i,k,j)
 
-          rainprod(k,i) = rainprod_p(i,k,j)
-          evapprod(k,i) = evapprod_p(i,k,j)
-          re_cloud(k,i) = recloud_p(i,k,j)
-          re_ice(k,i)   = reice_p(i,k,j)
-          re_snow(k,i)  = resnow_p(i,k,j)
+          rainprod(k,iCell) = rainprod_p(i,k,j)
+          evapprod(k,iCell) = evapprod_p(i,k,j)
+          re_cloud(k,iCell) = recloud_p(i,k,j)
+          re_ice(k,iCell)   = reice_p(i,k,j)
+          re_snow(k,iCell)  = resnow_p(i,k,j)
        enddo
        enddo
        enddo
 
        ! no microphysics updates above mp_top_level
        if(kte .gt. mp_top_level) then
-          do i = its,ite
+          do i = (jts-1)*ime+1,min(jte*ime,ncells_phys)
           do k = mp_top_level+1,kte
              qi(k,i) = 0.
              qs(k,i) = 0.
@@ -1021,9 +1047,10 @@ end subroutine pre_microphysics
 
              do j = jts,jte
              do k = kts,kte
-             do i = its,ite
-                ni(k,i) = ni_p(i,k,j)
-                nr(k,i) = nr_p(i,k,j)
+             do i = its,ite_blk(j)
+                iCell = i + (j-1)*ime
+                ni(k,iCell) = ni_p(i,k,j)
+                nr(k,iCell) = nr_p(i,k,j)
              enddo
              enddo
              enddo
@@ -1040,15 +1067,17 @@ end subroutine pre_microphysics
                    call mpas_pool_get_array(diag_physics,'nifa2d',nifa2d)
                    call mpas_pool_get_array(diag_physics,'nwfa2d',nwfa2d)
                    do j = jts,jte
-                   do i = its,ite
-                      nifa2d(i) = nifa2d_p(i,j)
-                      nwfa2d(i) = nwfa2d_p(i,j)
+                   do i = its,ite_blk(j)
+                      iCell = i + (j-1)*ime
+                      nifa2d(iCell) = nifa2d_p(i,j)
+                      nwfa2d(iCell) = nwfa2d_p(i,j)
                    enddo
                    do k = kts, kte
-                   do i = its, ite
-                      nc(k,i)   = nc_p(i,k,j)
-                      nifa(k,i) = nifa_p(i,k,j)
-                      nwfa(k,i) = nwfa_p(i,k,j)
+                   do i = its, ite_blk(j)
+                      iCell = i + (j-1)*ime
+                      nc(k,iCell)   = nc_p(i,k,j)
+                      nifa(k,iCell) = nifa_p(i,k,j)
+                      nwfa(k,iCell) = nwfa_p(i,k,j)
                    enddo
                    enddo
                    enddo
@@ -1073,7 +1102,7 @@ end subroutine pre_microphysics
        call mpas_pool_get_array(tend_physics,'rqsmpten',rqsmpten)
        call mpas_pool_get_array(tend_physics,'rqgmpten',rqgmpten)
 
-       do i = its,ite
+       do i = (jts-1)*ime+1,min(jte*ime,ncells_phys)
        do k = kts,mp_top_level
           rthmpten(k,i) = (theta_m(k,i)/(1._RKIND+R_v/R_d*max(0._RKIND,qv(k,i)))-rthmpten(k,i))/dt_dyn
           rqvmpten(k,i) = (qv(k,i)-rqvmpten(k,i))/dt_dyn
@@ -1087,7 +1116,7 @@ end subroutine pre_microphysics
 
        ! no microphysics tendency above level mp_top_level
        if(kte .gt. mp_top_level) then
-          do i = its, ite
+          do i = (jts-1)*ime+1,min(jte*ime,ncells_phys)
           do k = mp_top_level+1, kte
              rthmpten(k,i) = 0.
              rqvmpten(k,i) = 0.
@@ -1106,7 +1135,7 @@ end subroutine pre_microphysics
              call mpas_pool_get_array(tend_physics,'rnrmpten',rnrmpten)
 
              do k = kts,kte
-             do i = its,ite
+             do i = (jts-1)*ime+1,min(jte*ime,ncells_phys)
                 rnimpten(k,i) = (ni(k,i)-rnimpten(k,i))/dt_dyn
                 rnrmpten(k,i) = (nr(k,i)-rnrmpten(k,i))/dt_dyn
              enddo
@@ -1119,7 +1148,7 @@ end subroutine pre_microphysics
                    call mpas_pool_get_array(tend_physics,'rnwfampten',rnwfampten)
 
                    do k = kts,kte
-                   do i = its,ite
+                   do i = (jts-1)*ime+1,min(jte*ime,ncells_phys)
                       rncmpten(k,i)   = (nc(k,i)-rncmpten(k,i))/dt_dyn
                       rnifampten(k,i) = (nifa(k,i)-rnifampten(k,i))/dt_dyn
                       rnwfampten(k,i) = (nwfa(k,i)-rnwfampten(k,i))/dt_dyn

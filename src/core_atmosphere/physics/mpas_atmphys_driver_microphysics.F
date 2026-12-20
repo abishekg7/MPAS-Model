@@ -314,7 +314,7 @@
  end subroutine init_microphysics
 
 !=================================================================================================================
- subroutine driver_microphysics(configs,mesh,state,time_lev,diag,diag_physics,tend_physics,tend,itimestep,its,ite)
+ subroutine driver_microphysics(configs,mesh,state,time_lev,diag,diag_physics,tend_physics,tend,itimestep,jts,jte)
 !=================================================================================================================
 
  use mpas_constants, only : rvord
@@ -325,7 +325,9 @@
 
  integer,intent(in):: time_lev
  integer,intent(in):: itimestep
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
+ integer:: jb      !block of the physics grid passed to the parameterization.
 
 !inout arguments:
  type(mpas_pool_type),intent(inout):: state
@@ -361,49 +363,53 @@
 !$OMP BARRIER
 
 !... initialization of precipitation related arrays:
- call precip_from_MPAS(configs,diag_physics,its,ite)
+ call precip_from_MPAS(configs,diag_physics,jts,jte)
 
 !... initialization of soundings for non-hydrostatic dynamical cores.
- call microphysics_from_MPAS(configs,mesh,state,time_lev,diag,diag_physics,tend_physics,its,ite)
+ call microphysics_from_MPAS(configs,mesh,state,time_lev,diag,diag_physics,tend_physics,jts,jte)
 
 !... call to different cloud microphysics schemes:
  microp_select: select case(trim(microp_scheme))
     case ("mp_kessler")
        call mpas_timer_start('mp_kessler')
-       call kessler( &
-                  t        = th_p      , qv    = qv_p  , qc     = qc_p     ,                &
-                  qr       = qr_p      , rho   = rho_p , pii    = pi_p     ,                &
-                  dt_in    = dt_microp , z     = z_p   , xlv    = xlv      ,                &
-                  cp       = cp        , ep2   = ep_2  , svp1   = svp1     ,                &
-                  svp2     = svp2      , svp3  = svp3  , svpt0  = svpt0    ,                &
-                  rhowater = rho_w     , dz8w  = dz_p  , rainnc = rainnc_p ,                &
-                  rainncv  = rainncv_p ,                                                    &
-                  ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde   , &
-                  ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme   , &
-                  its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte     &
-                   )
+       do jb = jts,jte
+          call kessler( &
+                     t        = th_p      , qv    = qv_p  , qc     = qc_p     ,                &
+                     qr       = qr_p      , rho   = rho_p , pii    = pi_p     ,                &
+                     dt_in    = dt_microp , z     = z_p   , xlv    = xlv      ,                &
+                     cp       = cp        , ep2   = ep_2  , svp1   = svp1     ,                &
+                     svp2     = svp2      , svp3  = svp3  , svpt0  = svpt0    ,                &
+                     rhowater = rho_w     , dz8w  = dz_p  , rainnc = rainnc_p ,                &
+                     rainncv  = rainncv_p ,                                                    &
+                     ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde   , &
+                     ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme   , &
+                     its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte     &
+                      )
+       enddo
        call mpas_timer_stop('mp_kessler')
 
     case ("mp_thompson")
        call mpas_timer_start('mp_thompson')
        istep = 1
        do while (istep .le. n_microp)
-       call mp_gt_driver( &
-                  th        = th_p        , qv         = qv_p         , qc         = qc_p         , &
-                  qr        = qr_p        , qi         = qi_p         , qs         = qs_p         , &
-                  qg        = qg_p        , ni         = ni_p         , nr         = nr_p         , &
-                  pii       = pi_p        , p          = pres_p       , dz         = dz_p         , &
-                  w         = w_p         , dt_in      = dt_microp    , itimestep  = itimestep    , &
-                  rainnc    = rainnc_p    , rainncv    = rainncv_p    , snownc     = snownc_p     , &
-                  snowncv   = snowncv_p   , graupelnc  = graupelnc_p  , graupelncv = graupelncv_p , &
-                  sr        = sr_p        , rainprod   = rainprod_p   , evapprod   = evapprod_p   , &
-                  re_cloud  = recloud_p   , re_ice     = reice_p      , re_snow    = resnow_p     , &
-                  has_reqc  = has_reqc    , has_reqi   = has_reqi     , has_reqs   = has_reqs     , &
-                  ntc       = ntc_p       , muc        = muc_p                                    , &
-                  ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde           , &
-                  ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme           , &
-                  its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte             &
-                           )
+       do jb = jts,jte
+          call mp_gt_driver( &
+                     th        = th_p        , qv         = qv_p         , qc         = qc_p         , &
+                     qr        = qr_p        , qi         = qi_p         , qs         = qs_p         , &
+                     qg        = qg_p        , ni         = ni_p         , nr         = nr_p         , &
+                     pii       = pi_p        , p          = pres_p       , dz         = dz_p         , &
+                     w         = w_p         , dt_in      = dt_microp    , itimestep  = itimestep    , &
+                     rainnc    = rainnc_p    , rainncv    = rainncv_p    , snownc     = snownc_p     , &
+                     snowncv   = snowncv_p   , graupelnc  = graupelnc_p  , graupelncv = graupelncv_p , &
+                     sr        = sr_p        , rainprod   = rainprod_p   , evapprod   = evapprod_p   , &
+                     re_cloud  = recloud_p   , re_ice     = reice_p      , re_snow    = resnow_p     , &
+                     has_reqc  = has_reqc    , has_reqi   = has_reqi     , has_reqs   = has_reqs     , &
+                     ntc       = ntc_p       , muc        = muc_p                                    , &
+                     ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde           , &
+                     ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme           , &
+                     its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte             &
+                              )
+       enddo
        istep = istep + 1
        enddo
        call mpas_timer_stop('mp_thompson')
@@ -412,52 +418,56 @@
        call mpas_timer_start('mp_thompson_aerosols')
        istep = 1
        do while (istep .le. n_microp)
-       call mp_gt_driver( &
-                  th        = th_p        , qv         = qv_p         , qc         = qc_p         , &
-                  qr        = qr_p        , qi         = qi_p         , qs         = qs_p         , &
-                  qg        = qg_p        , ni         = ni_p         , nr         = nr_p         , &
-                  pii       = pi_p        , p          = pres_p       , dz         = dz_p         , &
-                  w         = w_p         , dt_in      = dt_microp    , itimestep  = itimestep    , &
-                  rainnc    = rainnc_p    , rainncv    = rainncv_p    , snownc     = snownc_p     , &
-                  snowncv   = snowncv_p   , graupelnc  = graupelnc_p  , graupelncv = graupelncv_p , &
-                  sr        = sr_p        , rainprod   = rainprod_p   , evapprod   = evapprod_p   , &
-                  re_cloud  = recloud_p   , re_ice     = reice_p      , re_snow    = resnow_p     , &
-                  has_reqc  = has_reqc    , has_reqi   = has_reqi     , has_reqs   = has_reqs     , &
-                  nc        = nc_p        , nifa       = nifa_p       , nwfa       = nwfa_p       , &
-                  nifa2d    = nifa2d_p    , nwfa2d     = nwfa2d_p     , ntc        = ntc_p        , &
-                  muc       = muc_p       ,                                                         &
-                  ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde           , &
-                  ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme           , &
-                  its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte             &
-                           )
+       do jb = jts,jte
+          call mp_gt_driver( &
+                     th        = th_p        , qv         = qv_p         , qc         = qc_p         , &
+                     qr        = qr_p        , qi         = qi_p         , qs         = qs_p         , &
+                     qg        = qg_p        , ni         = ni_p         , nr         = nr_p         , &
+                     pii       = pi_p        , p          = pres_p       , dz         = dz_p         , &
+                     w         = w_p         , dt_in      = dt_microp    , itimestep  = itimestep    , &
+                     rainnc    = rainnc_p    , rainncv    = rainncv_p    , snownc     = snownc_p     , &
+                     snowncv   = snowncv_p   , graupelnc  = graupelnc_p  , graupelncv = graupelncv_p , &
+                     sr        = sr_p        , rainprod   = rainprod_p   , evapprod   = evapprod_p   , &
+                     re_cloud  = recloud_p   , re_ice     = reice_p      , re_snow    = resnow_p     , &
+                     has_reqc  = has_reqc    , has_reqi   = has_reqi     , has_reqs   = has_reqs     , &
+                     nc        = nc_p        , nifa       = nifa_p       , nwfa       = nwfa_p       , &
+                     nifa2d    = nifa2d_p    , nwfa2d     = nwfa2d_p     , ntc        = ntc_p        , &
+                     muc       = muc_p       ,                                                         &
+                     ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde           , &
+                     ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme           , &
+                     its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte             &
+                              )
+       enddo
           istep = istep + 1
           enddo
           call mpas_timer_stop('mp_thompson_aerosols')
 
     case ("mp_wsm6")
        call mpas_timer_start('mp_wsm6')
-       call wsm6( &
-                  th        = th_p        , q          = qv_p         , qc        = qc_p      , &
-                  qr        = qr_p        , qi         = qi_p         , qs        = qs_p      , &
-                  qg        = qg_p        , den        = rho_p        , pii       = pi_p      , &
-                  p         = pres_p      , delz       = dz_p         , delt      = dt_microp , &
-                  g         = gravity     , cpd        = cp           , cpv       = cpv       , &
-                  rd        = R_d         , rv         = R_v          , t0c       = svpt0     , &
-                  ep1       = ep_1        , ep2        = ep_2         , qmin      = epsilon   , &
-                  xls       = xls         , xlv0       = xlv          , xlf0      = xlf       , &
-                  den0      = rho_a       , denr       = rho_w        , cliq      = cliq      , &
-                  cice      = cice        , psat       = psat         , rain      = rainnc_p  , &
-                  rainncv   = rainncv_p   , snow       = snownc_p     , snowncv   = snowncv_p , &
-                  graupel   = graupelnc_p , graupelncv = graupelncv_p , sr        = sr_p      , &
-                  re_cloud  = recloud_p   , re_ice     = reice_p      , re_snow   = resnow_p  , &
-                  has_reqc  = has_reqc    , has_reqi   = has_reqi     , has_reqs  = has_reqs  , &
-                  re_qc_bg  = re_qc_bg    , re_qi_bg   = re_qi_bg     , re_qs_bg  = re_qs_bg  , &
-                  re_qc_max = re_qc_max   , re_qi_max  = re_qi_max    , re_qs_max = re_qs_max , &
-                  errmsg    = errmsg      , errflg     = errflg                               , &
-                  ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde       , &
-                  ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme       , &
-                  its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte         &
-               )
+       do jb = jts,jte
+          call wsm6( &
+                     th        = th_p        , q          = qv_p         , qc        = qc_p      , &
+                     qr        = qr_p        , qi         = qi_p         , qs        = qs_p      , &
+                     qg        = qg_p        , den        = rho_p        , pii       = pi_p      , &
+                     p         = pres_p      , delz       = dz_p         , delt      = dt_microp , &
+                     g         = gravity     , cpd        = cp           , cpv       = cpv       , &
+                     rd        = R_d         , rv         = R_v          , t0c       = svpt0     , &
+                     ep1       = ep_1        , ep2        = ep_2         , qmin      = epsilon   , &
+                     xls       = xls         , xlv0       = xlv          , xlf0      = xlf       , &
+                     den0      = rho_a       , denr       = rho_w        , cliq      = cliq      , &
+                     cice      = cice        , psat       = psat         , rain      = rainnc_p  , &
+                     rainncv   = rainncv_p   , snow       = snownc_p     , snowncv   = snowncv_p , &
+                     graupel   = graupelnc_p , graupelncv = graupelncv_p , sr        = sr_p      , &
+                     re_cloud  = recloud_p   , re_ice     = reice_p      , re_snow   = resnow_p  , &
+                     has_reqc  = has_reqc    , has_reqi   = has_reqi     , has_reqs  = has_reqs  , &
+                     re_qc_bg  = re_qc_bg    , re_qi_bg   = re_qi_bg     , re_qs_bg  = re_qs_bg  , &
+                     re_qc_max = re_qc_max   , re_qi_max  = re_qi_max    , re_qs_max = re_qs_max , &
+                     errmsg    = errmsg      , errflg     = errflg                               , &
+                     ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde       , &
+                     ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme       , &
+                     its = its , ite = ite_blk(jb), jts = jb  , jte = jb  , kts = kts , kte = kte         &
+                  )
+       enddo
        call mpas_timer_stop('mp_wsm6')
 
     case default
@@ -470,7 +480,7 @@
     if(trim(microp_scheme) == "mp_wsm6"     .or. &
        trim(microp_scheme) == "mp_thompson" .or. &
        trim(microp_scheme) == "mp_thompson_aerosols") then
-       call compute_radar_reflectivity(configs,diag_physics,its,ite)
+       call compute_radar_reflectivity(configs,diag_physics,jts,jte)
     else
        call mpas_log_write('*** NOTICE: NOT computing simulated radar reflectivity')
        call mpas_log_write('            since WSM6 or Thompson microphysics scheme was not selected')
@@ -478,15 +488,15 @@
 
     !calculate the relative humidity over water if the temperature is strictly greater than 0.C,
     !over ice otherwise.
-    call compute_relhum(diag,its,ite)
+    call compute_relhum(diag,jts,jte)
  end if
 
 !... copy updated precipitation from the wrf-physics grid back to the geodesic-dynamics grid:
- call precip_to_MPAS(configs,diag_physics,its,ite)
+ call precip_to_MPAS(configs,diag_physics,jts,jte)
 
 !... copy updated cloud microphysics variables from the wrf-physics grid back to the geodesic-
 !    dynamics grid:
- call microphysics_to_MPAS(configs,mesh,state,time_lev,diag,diag_physics,tend_physics,tend,its,ite)
+ call microphysics_to_MPAS(configs,mesh,state,time_lev,diag,diag_physics,tend_physics,tend,jts,jte)
 
 !... deallocation of all microphysics arrays:
 !$OMP BARRIER
@@ -500,12 +510,13 @@
  end subroutine driver_microphysics
 
 !=================================================================================================================
- subroutine precip_from_MPAS(configs,diag_physics,its,ite)
+ subroutine precip_from_MPAS(configs,diag_physics,jts,jte)
 !=================================================================================================================
 
 !input variables:
  type(mpas_pool_type),intent(in):: configs
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !output variables:
  type(mpas_pool_type),intent(inout):: diag_physics
@@ -529,13 +540,14 @@
 
 !variables common to all cloud microphysics schemes:
  do j = jts, jte
- do i = its, ite
+ do i = its, ite_blk(j)
+    iCell = i + (j-1)*ime
     rainncv_p(i,j) = 0._RKIND
     rainnc_p(i,j)  = 0._RKIND
  enddo
  enddo
 
- do i = its,ite
+ do i = (jts-1)*ime+1,min(jte*ime,ncells_phys)
     rainncv(i) = 0._RKIND
  enddo
 
@@ -543,7 +555,8 @@
  microp_select: select case(trim(microp_scheme))
     case ("mp_thompson","mp_thompson_aerosols","mp_wsm6")
        do j = jts, jte
-       do i = its, ite
+       do i = its, ite_blk(j)
+          iCell = i + (j-1)*ime
           snowncv_p(i,j)    = 0._RKIND
           graupelncv_p(i,j) = 0._RKIND
           snownc_p(i,j)     = 0._RKIND
@@ -552,7 +565,7 @@
        enddo
        enddo
 
-       do i = its,ite
+       do i = (jts-1)*ime+1,min(jte*ime,ncells_phys)
           snowncv(i)    = 0._RKIND
           graupelncv(i) = 0._RKIND
           sr(i)         = 0._RKIND
@@ -564,12 +577,13 @@
  end subroutine precip_from_MPAS
 
 !=================================================================================================================
- subroutine precip_to_MPAS(configs,diag_physics,its,ite)
+ subroutine precip_to_MPAS(configs,diag_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
  type(mpas_pool_type),intent(in):: configs
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !inout arguments:
  type(mpas_pool_type),intent(inout):: diag_physics
@@ -602,30 +616,31 @@
  call mpas_pool_get_array(diag_physics,'snowncv'   ,snowncv   )
  call mpas_pool_get_array(diag_physics,'sr'        ,sr        )
 
- do i = its,ite
+ do i = (jts-1)*ime+1,min(jte*ime,ncells_phys)
     precipw(i) = 0._RKIND
  enddo
 
 !variables common to all cloud microphysics schemes:
  do j = jts,jte
- do i = its,ite
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
 
     !precipitable water:
     do k = kts,kte
        rho_a = rho_p(i,k,j) / (1._RKIND + qv_p(i,k,j))
-       precipw(i) = precipw(i) + qv_p(i,k,j) * rho_a * dz_p(i,k,j)
+       precipw(iCell) = precipw(iCell) + qv_p(i,k,j) * rho_a * dz_p(i,k,j)
     enddo
 
     !time-step precipitation:
-    rainncv(i) = rainnc_p(i,j)
+    rainncv(iCell) = rainnc_p(i,j)
 
     !accumulated precipitation:
-    rainnc(i) = rainnc(i) + rainncv(i)
+    rainnc(iCell) = rainnc(iCell) + rainncv(iCell)
 
    if(l_acrain .and. config_bucket_rainnc.gt.0._RKIND .and. &
-      rainnc(i).gt.config_bucket_rainnc) then
-      i_rainnc(i) = i_rainnc(i) + 1
-      rainnc(i)   = rainnc(i) - config_bucket_rainnc
+      rainnc(iCell).gt.config_bucket_rainnc) then
+      i_rainnc(iCell) = i_rainnc(iCell) + 1
+      rainnc(iCell)   = rainnc(iCell) - config_bucket_rainnc
    endif
 
  enddo
@@ -635,15 +650,16 @@
  microp_select: select case(trim(microp_scheme))
     case ("mp_thompson","mp_thompson_aerosols","mp_wsm6")
        do j = jts,jte
-       do i = its,ite
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
           !time-step precipitation:
-          snowncv(i)    = snownc_p(i,j)
-          graupelncv(i) = graupelnc_p(i,j)
-          sr(i) = (snownc_p(i,j) + graupelnc_p(i,j)) / (rainnc_p(i,j)+1.e-12)
+          snowncv(iCell)    = snownc_p(i,j)
+          graupelncv(iCell) = graupelnc_p(i,j)
+          sr(iCell) = (snownc_p(i,j) + graupelnc_p(i,j)) / (rainnc_p(i,j)+1.e-12)
 
           !accumulated precipitation:
-          snownc(i)    = snownc(i) + snowncv(i)
-          graupelnc(i) = graupelnc(i) + graupelncv(i)
+          snownc(iCell)    = snownc(iCell) + snowncv(iCell)
+          graupelnc(iCell) = graupelnc(iCell) + graupelncv(iCell)
        enddo
        enddo
 
@@ -653,12 +669,13 @@
  end subroutine precip_to_MPAS
 
 !=================================================================================================================
- subroutine compute_radar_reflectivity(configs,diag_physics,its,ite)
+ subroutine compute_radar_reflectivity(configs,diag_physics,jts,jte)
 !=================================================================================================================
 
 !input arguments:
  type(mpas_pool_type),intent(in):: configs
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !inout arguments:
  type(mpas_pool_type),intent(inout):: diag_physics
@@ -698,7 +715,8 @@
        if(.not.allocated(zp)   ) allocate(zp(kts:kte)   )
 
        do j = jts,jte
-       do i = its,ite
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
           do k = kts,kte
              p1d(k) = pres_p(i,k,j)
              t1d(k) = th_p(i,k,j) * pi_p(i,k,j)
@@ -715,14 +733,14 @@
           kp = 1
           do k = kts,kte
              dBZ1d(k) = max(-35._RKIND,dBZ1d(k))
-             refl10cm(k,i) = dBZ1d(k)
+             refl10cm(k,iCell) = dBZ1d(k)
              if(zp(k) .lt. 1000.) kp = k
           enddo
-          refl10cm_max(i) = maxval(dBZ1d(:))
+          refl10cm_max(iCell) = maxval(dBZ1d(:))
           w1 = (zp(kp+1)-1000.)/(zp(kp+1)-zp(kp))
           w2 = 1.0 - w1
-          refl10cm_1km(i) = w1*dBZ1d(kp) + w2*dBZ1d(kp+1)
-          refl10cm_1km_max(i) = max(refl10cm_1km_max(i),refl10cm_1km(i))
+          refl10cm_1km(iCell) = w1*dBZ1d(kp) + w2*dBZ1d(kp+1)
+          refl10cm_1km_max(iCell) = max(refl10cm_1km_max(iCell),refl10cm_1km(iCell))
        enddo
        enddo
 
@@ -748,7 +766,8 @@
        if(.not.allocated(zp)   ) allocate(zp(kts:kte)   )
 
        do j = jts,jte
-       do i = its,ite
+       do i = its,ite_blk(j)
+          iCell = i + (j-1)*ime
           do k = kts,kte
              p1d(k) = pres_p(i,k,j)
              t1d(k) = th_p(i,k,j) * pi_p(i,k,j)
@@ -767,14 +786,14 @@
           kp = 1
           do k = kts,kte
              dBZ1d(k) = max(-35._RKIND,dBZ1d(k))
-             refl10cm(k,i) = dBZ1d(k)
+             refl10cm(k,iCell) = dBZ1d(k)
              if(zp(k) .lt. 1000.) kp = k
           enddo
-          refl10cm_max(i) = maxval(dBZ1d(:))
+          refl10cm_max(iCell) = maxval(dBZ1d(:))
           w1 = (zp(kp+1)-1000.)/(zp(kp+1)-zp(kp))
           w2 = 1.0 - w1
-          refl10cm_1km(i) = w1*dBZ1d(kp) + w2*dBZ1d(kp+1)
-          refl10cm_1km_max(i) = max(refl10cm_1km_max(i),refl10cm_1km(i))
+          refl10cm_1km(iCell) = w1*dBZ1d(kp) + w2*dBZ1d(kp+1)
+          refl10cm_1km_max(iCell) = max(refl10cm_1km_max(iCell),refl10cm_1km(iCell))
        enddo
        enddo
 
@@ -795,11 +814,12 @@
  end subroutine compute_radar_reflectivity
 
 !=================================================================================================================
- subroutine compute_relhum(diag,its,ite)
+ subroutine compute_relhum(diag,jts,jte)
 !=================================================================================================================
 
 !input arguments:
- integer,intent(in):: its,ite
+ integer,intent(in):: jts,jte
+ integer:: iCell   !index of the MPAS cell stored at column i of block j.
 
 !inout arguments:
  type(mpas_pool_type),intent(inout):: diag
@@ -817,7 +837,7 @@
 
  call mpas_pool_get_array(diag,'relhum',relhum)
  do k = kts,kte
-    do i = its,ite
+    do i = (jts-1)*ime+1,min(jte*ime,ncells_phys)
        relhum(k,i) = 0._RKIND
     enddo
  enddo
@@ -828,7 +848,8 @@
  if(.not.allocated(qvs1d)) allocate(qvs1d(kts:kte))
 
  do j = jts,jte
- do i = its,ite
+ do i = its,ite_blk(j)
+    iCell = i + (j-1)*ime
     do k = kts,kte
        p1d(k)  = pres_p(i,k,j)
        t1d(k)  = th_p(i,k,j) * pi_p(i,k,j)
@@ -836,8 +857,8 @@
        qvs1d(k) = rslf(p1d(k),t1d(k))
        if(tempc .le. 0._RKIND) qvs1d(k) = rsif(p1d(k),t1d(k))
        qv1d(k) = qv_p(i,k,j)
-       relhum(k,i) = qv1d(k) / qvs1d(k)
-       relhum(k,i) = relhum(k,i) * 100._RKIND
+       relhum(k,iCell) = qv1d(k) / qvs1d(k)
+       relhum(k,iCell) = relhum(k,iCell) * 100._RKIND
     enddo
  enddo
  enddo
